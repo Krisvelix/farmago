@@ -9,16 +9,22 @@ use App\Http\Controllers\Admin\PharmacyVerificationController;
 use App\Http\Controllers\CustomerController;
 
 Route::get('/', function () {
-    return redirect('/login');
+    return auth()->check()
+        ? redirect('/dashboard')
+        : redirect()->route('login');
 });
 
-Route::get('/register', [AuthController::class, 'showRegister']);
-Route::post('/register', [AuthController::class, 'register']);
+Route::middleware('guest')->group(function () {
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register']);
 
-Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login']);
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login']);
+});
 
-Route::post('/logout', [AuthController::class, 'logout']);
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
 
 Route::get('/dashboard', function () {
     $role = auth()->user()->role;
@@ -29,13 +35,23 @@ Route::get('/dashboard', function () {
         'customer' => redirect('/customer/dashboard'),
         default => abort(403),
     };
-})->middleware('auth');
+})->middleware(['auth', 'active'])->name('dashboard');
 
-Route::get('/admin/dashboard', function () {
-    return view('admin.index');
-})->middleware(['auth', 'role:admin']);
+Route::middleware(['auth', 'active', 'role:admin'])
+    ->prefix('admin')
+    ->group(function () {
+        Route::get('/dashboard', function () {
+            return view('admin.index');
+        })->name('admin.dashboard');
 
-Route::middleware(['auth', 'role:pharmacy'])
+        Route::resource('users', UserController::class)->except(['show']);
+        Route::get('/pharmacies', [PharmacyVerificationController::class, 'index']);
+        Route::get('/pharmacies/{pharmacy}', [PharmacyVerificationController::class, 'show']);
+        Route::post('/pharmacies/{pharmacy}/approve', [PharmacyVerificationController::class, 'approve']);
+        Route::post('/pharmacies/{pharmacy}/reject', [PharmacyVerificationController::class, 'reject']);
+    });
+
+Route::middleware(['auth', 'active', 'role:pharmacy'])
     ->prefix('pharmacy')
     ->name('pharmacy.')
     ->group(function () {
@@ -45,16 +61,18 @@ Route::middleware(['auth', 'role:pharmacy'])
         Route::get('/profile', [PharmacyController::class, 'profile'])->name('profile');
         Route::put('/profile', [PharmacyController::class, 'updateProfile'])->name('profile.update');
 
-        Route::resource('medicines', MedicineController::class);
+        Route::middleware('pharmacy.approved')->group(function () {
+            Route::resource('medicines', MedicineController::class);
 
-        Route::get('/stock-price', [PharmacyController::class, 'stock'])->name('stock');
-        Route::put('/stock-price/{medicine}', [PharmacyController::class, 'updateStock'])->name('stock.update');
+            Route::get('/stock-price', [PharmacyController::class, 'stock'])->name('stock');
+            Route::put('/stock-price/{medicine}', [PharmacyController::class, 'updateStock'])->name('stock.update');
 
-        Route::get('/requests', [PharmacyController::class, 'requests'])->name('requests');
-        Route::post('/requests/{confirmationRequest}/respond', [PharmacyController::class, 'respondRequest'])->name('requests.respond');
+            Route::get('/requests', [PharmacyController::class, 'requests'])->name('requests');
+            Route::post('/requests/{confirmationRequest}/respond', [PharmacyController::class, 'respondRequest'])->name('requests.respond');
+        });
     });
 
-Route::middleware(['auth', 'role:customer'])
+Route::middleware(['auth', 'active', 'role:customer'])
     ->prefix('customer')
     ->name('customer.')
     ->group(function () {
@@ -64,14 +82,4 @@ Route::middleware(['auth', 'role:customer'])
         Route::post('/medicines/{id}/request', [CustomerController::class, 'storeRequest'])->name('medicines.request');
         Route::get('/pharmacies', [CustomerController::class, 'pharmacies'])->name('pharmacies');
         Route::get('/requests', [CustomerController::class, 'requests'])->name('requests');
-    });
-
-Route::middleware(['auth', 'role:admin'])
-    ->prefix('admin')
-    ->group(function () {
-        Route::resource('users', UserController::class)->except(['show']);
-        Route::get('/pharmacies', [PharmacyVerificationController::class, 'index']);
-        Route::get('/pharmacies/{pharmacy}', [PharmacyVerificationController::class, 'show']);
-        Route::post('/pharmacies/{pharmacy}/approve', [PharmacyVerificationController::class, 'approve']);
-        Route::post('/pharmacies/{pharmacy}/reject', [PharmacyVerificationController::class, 'reject']);
     });
