@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Admin\DataController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\PharmacyController;
 use App\Http\Controllers\Pharmacy\MedicineController;
@@ -43,6 +44,8 @@ Route::middleware(['auth', 'active', 'role:admin'])
         Route::get('/dashboard', function () {
             return view('admin.index');
         })->name('admin.dashboard');
+
+        Route::get('/data', [DataController::class, 'index'])->name('admin.data');
 
         Route::resource('users', UserController::class)->except(['show']);
         Route::get('/pharmacies', [PharmacyVerificationController::class, 'index']);

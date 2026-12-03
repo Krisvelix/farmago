@@ -19,6 +19,7 @@
             ['url' => url('/admin/dashboard'), 'path' => 'admin/dashboard', 'label' => 'Dashboard', 'short' => 'Home', 'icon' => 'bi-grid-1x2'],
             ['url' => url('/admin/users'), 'path' => 'admin/users*', 'label' => 'Pengguna', 'short' => 'User', 'icon' => 'bi-people'],
             ['url' => url('/admin/pharmacies'), 'path' => 'admin/pharmacies*', 'label' => 'Verifikasi Apotek', 'short' => 'Apotek', 'icon' => 'bi-shop'],
+            ['url' => url('/admin/data'), 'path' => 'admin/data*', 'label' => 'Data Farmago', 'short' => 'Data', 'icon' => 'bi-bar-chart'],
         ];
         $userName = Auth::user()->name;
         $initial = mb_strtoupper(mb_substr($userName, 0, 1));
