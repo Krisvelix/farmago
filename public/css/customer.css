@@ -384,8 +384,15 @@
 }
 @media (min-width: 768px) { .fg-btn { width: auto; } }
 .fg-btn:hover { background: var(--fg-green-d); border-color: var(--fg-green-d); color: #fff; }
+.fg-btn, .fg-btn:hover, .fg-btn:focus, .fg-btn:active { text-shadow: none; visibility: visible; }
+.btn-success, .btn-success:hover, .btn-success:focus, .btn-success:active { color: #fff !important; visibility: visible; }
 .fg-btn.ghost { background: #fff; color: var(--fg-green-d); }
 .fg-btn.ghost:hover { background: var(--fg-mint-2); color: var(--fg-pine); }
+.medicine-add-btn,
+.medicine-add-btn:visited { background: #fff; border-color: var(--fg-green); color: var(--fg-green-d); }
+.medicine-add-btn:hover,
+.medicine-add-btn:focus,
+.medicine-add-btn:active { background: var(--fg-green-d); border-color: var(--fg-green-d); color: #fff; }
 .fg-btn:disabled { background: #eef2f0; border-color: #eef2f0; color: #93a39b; cursor: not-allowed; }
 .fg-btn.loading { pointer-events: none; opacity: .85; }
 

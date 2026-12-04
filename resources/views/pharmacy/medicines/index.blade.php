@@ -8,7 +8,7 @@
             <h1>Katalog Data Obat</h1>
             <p>Kelola seluruh daftar obat yang tersedia di {{ $pharmacy->pharmacy_name }}.</p>
         </div>
-        <a href="{{ route('pharmacy.medicines.create') }}" class="fg-btn" style="width: auto;">
+        <a href="{{ route('pharmacy.medicines.create') }}" class="fg-btn ghost medicine-add-btn" style="width: auto;">
             <i class="bi bi-plus-lg"></i> Tambah Obat Baru
         </a>
     </div>
@@ -54,7 +54,7 @@
             @if ($q !== '' || $category !== '')
                 <a href="{{ route('pharmacy.medicines.index') }}" class="fg-btn-sm outline">Reset Filter</a>
             @else
-                <a href="{{ route('pharmacy.medicines.create') }}" class="fg-btn" style="width: auto;"><i class="bi bi-plus-lg"></i> Tambah Obat</a>
+                <a href="{{ route('pharmacy.medicines.create') }}" class="fg-btn ghost medicine-add-btn" style="width: auto;"><i class="bi bi-plus-lg"></i> Tambah Obat</a>
             @endif
         </div>
     @else

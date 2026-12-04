@@ -26,6 +26,12 @@
             </a>
         </div>
     @else
+        @php
+            $savedVoucher = session('checkout_voucher');
+            $savedVoucherDiscount = ($savedVoucher['use'] ?? false) ? (int) ($savedVoucher['discount'] ?? 0) : 0;
+            $cartTotal = max(0, $subtotal - $savedVoucherDiscount);
+        @endphp
+
         <div class="row g-4">
             <div class="col-lg-8">
                 <div class="bg-white rounded-4 shadow-sm p-3 p-md-4">
@@ -122,22 +128,55 @@
                         </span>
                     </div>
 
+                    <form action="{{ route('customer.cart.voucher.apply') }}" method="POST" class="border rounded-3 p-3 mb-3">
+                        @csrf
+                        <label for="voucher_code" class="form-label fw-semibold">Cek Voucher</label>
+                        <div class="input-group mb-2">
+                            <input type="text" id="voucher_code" name="voucher_code" class="form-control text-uppercase"
+                                   value="{{ $savedVoucher['code'] ?? old('voucher_code') }}" placeholder="Kode voucher" maxlength="50" required>
+                            <button type="submit" class="btn btn-outline-success">Cek</button>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="use_voucher" name="use_voucher" value="1"
+                                   {{ ($savedVoucher['use'] ?? false) ? 'checked' : '' }}>
+                            <label class="form-check-label small" for="use_voucher">Gunakan voucher jika valid</label>
+                        </div>
+                        @if ($savedVoucher)
+                            <div class="small text-success mt-2">Voucher {{ $savedVoucher['code'] }} tersimpan dan valid.</div>
+                        @endif
+                    </form>
+
+                    @if ($savedVoucher)
+                        <form action="{{ route('customer.cart.voucher.remove') }}" method="POST" class="mt-2">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-sm btn-link text-danger p-0">Jangan gunakan voucher</button>
+                        </form>
+                    @endif
+
                     <hr>
+
+                    @if ($savedVoucher && $savedVoucherDiscount > 0)
+                        <div class="d-flex justify-content-between mb-3 text-success">
+                            <span>Diskon voucher</span>
+                            <span>-Rp{{ number_format($savedVoucherDiscount, 0, ',', '.') }}</span>
+                        </div>
+                    @endif
 
                     <div class="d-flex justify-content-between mb-3">
                         <span class="fw-bold">Total Belanja</span>
                         <span class="fw-bold text-success fs-5">
-                            Rp{{ number_format($subtotal, 0, ',', '.') }}
+                            Rp{{ number_format($cartTotal, 0, ',', '.') }}
                         </span>
                     </div>
 
-                    <button type="button" class="btn btn-success w-100" disabled>
+                    <a href="{{ route('customer.checkout') }}" class="btn btn-success w-100">
                         Lanjut ke Pembayaran
                         <i class="bi bi-arrow-right ms-1"></i>
-                    </button>
+                    </a>
 
                     <p class="text-muted small text-center mt-2 mb-0">
-                        Fitur checkout akan diaktifkan pada tahap berikutnya.
+                        Pembayaran tersedia dengan metode COD.
                     </p>
 
                     <a href="{{ route('customer.medicines') }}"

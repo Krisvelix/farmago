@@ -43,4 +43,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(ConfirmationRequest::class, 'customer_id');
     }
+
+    public function checkouts(): HasMany
+    {
+        return $this->hasMany(Checkout::class, 'customer_id');
+    }
+
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(Transaction::class, 'customer_id');
+    }
 }

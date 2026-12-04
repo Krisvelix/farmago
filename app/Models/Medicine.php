@@ -37,4 +37,9 @@ class Medicine extends Model
     {
         return $this->hasMany(ConfirmationRequest::class);
     }
+
+    public function transactionItems(): HasMany
+    {
+        return $this->hasMany(TransactionItem::class);
+    }
 }

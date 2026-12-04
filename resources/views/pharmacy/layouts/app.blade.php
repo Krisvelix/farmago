@@ -21,6 +21,7 @@
             ['route' => 'pharmacy.medicines.index', 'match' => 'pharmacy.medicines*',      'label' => 'Data Obat',       'short' => 'Obat',        'icon' => 'bi-capsule'],
             ['route' => 'pharmacy.stock',           'match' => 'pharmacy.stock*',          'label' => 'Stok & Harga',    'short' => 'Stok',        'icon' => 'bi-sliders'],
             ['route' => 'pharmacy.requests',        'match' => 'pharmacy.requests*',       'label' => 'Permintaan',      'short' => 'Permintaan',  'icon' => 'bi-chat-left-dots'],
+            ['route' => 'pharmacy.vouchers.index',  'match' => 'pharmacy.vouchers*',        'label' => 'Voucher',          'short' => 'Voucher',      'icon' => 'bi-ticket-perforated'],
             ['route' => 'pharmacy.profile',         'match' => 'pharmacy.profile*',        'label' => 'Profil Apotek',   'short' => 'Profil',      'icon' => 'bi-shop'],
         ];
         $userName = Auth::user()->name;

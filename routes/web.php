@@ -8,6 +8,8 @@ use App\Http\Controllers\PharmacyController;
 use App\Http\Controllers\Pharmacy\MedicineController;
 use App\Http\Controllers\Admin\PharmacyVerificationController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\Pharmacy\VoucherController;
+use App\Http\Controllers\Customer\CheckoutController;
 
 Route::get('/', function () {
     return auth()->check()
@@ -72,6 +74,8 @@ Route::middleware(['auth', 'active', 'role:pharmacy'])
 
             Route::get('/requests', [PharmacyController::class, 'requests'])->name('requests');
             Route::post('/requests/{confirmationRequest}/respond', [PharmacyController::class, 'respondRequest'])->name('requests.respond');
+
+            Route::resource('vouchers', VoucherController::class)->except(['show']);
         });
     });
 
@@ -89,4 +93,8 @@ Route::middleware(['auth', 'active', 'role:customer'])
         Route::get('/cart', [CustomerController::class, 'cart'])->name('cart');
         Route::put('/cart/items/{id}', [CustomerController::class, 'updateCart']) ->name('cart.update');
         Route::delete('/cart/items/{id}', [CustomerController::class, 'removeFromCart'])->name('cart.remove');
+        Route::post('/cart/voucher', [CheckoutController::class, 'applyVoucher'])->name('cart.voucher.apply');
+        Route::delete('/cart/voucher', [CheckoutController::class, 'removeVoucher'])->name('cart.voucher.remove');
+        Route::get('/checkout', [CheckoutController::class, 'create'])->name('checkout');
+        Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
     });

@@ -81,6 +81,24 @@
             </div>
         @endif
 
+        @if (session('error'))
+            <div class="fg-flash" style="background: var(--fg-red-bg); color: var(--fg-red); border-color: #f6c8c2;" role="alert">
+                <i class="bi bi-x-circle-fill"></i>
+                <span>{{ session('error') }}</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"
+                        onclick="this.closest('.fg-flash').remove()"></button>
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="fg-flash" style="background: var(--fg-red-bg); color: var(--fg-red); border-color: #f6c8c2;" role="alert">
+                <i class="bi bi-exclamation-octagon-fill"></i>
+                <span>{{ $errors->first() }}</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"
+                        onclick="this.closest('.fg-flash').remove()"></button>
+            </div>
+        @endif
+
         @yield('content')
     </main>
 
