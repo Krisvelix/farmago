@@ -228,4 +228,71 @@ class PharmacyMedicineTest extends TestCase
             'response_note' => 'Stok kami ready banyak.',
         ]);
     }
+
+    public function test_pharmacy_can_respond_quick_available_and_unavailable_without_note(): void
+    {
+        $pharmacyUser = User::factory()->create(['role' => 'pharmacy']);
+        $pharmacy = Pharmacy::create([
+            'user_id' => $pharmacyUser->id,
+            'pharmacy_name' => 'Apotek Sukses',
+            'owner_name' => 'apt. Jane Doe',
+            'phone' => '08123456780',
+            'address' => 'Jl. Merdeka No. 10',
+            'verification_status' => 'approved',
+        ]);
+
+        $customer = User::factory()->create(['role' => 'customer']);
+
+        $medicine = Medicine::create([
+            'pharmacy_id' => $pharmacy->id,
+            'name' => 'Paracetamol 500 mg',
+            'category' => 'Pereda Demam',
+            'price' => 5000,
+            'stock' => 15,
+            'unit' => 'Strip',
+            'is_available' => true,
+        ]);
+
+        $reqAvailable = ConfirmationRequest::create([
+            'customer_id' => $customer->id,
+            'pharmacy_id' => $pharmacy->id,
+            'medicine_id' => $medicine->id,
+            'quantity' => 1,
+            'status' => 'pending',
+        ]);
+
+        $reqUnavailable = ConfirmationRequest::create([
+            'customer_id' => $customer->id,
+            'pharmacy_id' => $pharmacy->id,
+            'medicine_id' => $medicine->id,
+            'quantity' => 2,
+            'status' => 'pending',
+        ]);
+
+        // Klik tombol "Ada" tanpa response_note
+        $this->actingAs($pharmacyUser)
+            ->post('/pharmacy/requests/' . $reqAvailable->id . '/respond', [
+                'status' => 'available',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('confirmation_requests', [
+            'id' => $reqAvailable->id,
+            'status' => 'available',
+            'response_note' => null,
+        ]);
+
+        // Klik tombol "Kosong" tanpa response_note
+        $this->actingAs($pharmacyUser)
+            ->post('/pharmacy/requests/' . $reqUnavailable->id . '/respond', [
+                'status' => 'unavailable',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('confirmation_requests', [
+            'id' => $reqUnavailable->id,
+            'status' => 'unavailable',
+            'response_note' => null,
+        ]);
+    }
 }

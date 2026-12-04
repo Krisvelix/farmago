@@ -8,6 +8,19 @@
         <p>Pantau dan tanggapi pertanyaan ketersediaan obat yang masuk ke {{ $pharmacy->pharmacy_name }}.</p>
     </div>
 
+    @if ($errors->any())
+        <div class="fg-flash" style="background: var(--fg-red-bg); color: var(--fg-red); border-color: #f6c8c2;" role="alert">
+            <i class="bi bi-exclamation-octagon-fill text-danger"></i>
+            <div>
+                <ul class="mb-0 ps-3">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        </div>
+    @endif
+
     {{-- Status Filter Chips --}}
     <div class="fg-chips mb-4">
         <a href="{{ route('pharmacy.requests', ['status' => 'all']) }}"
@@ -147,19 +160,42 @@
                                 <span class="d-block text-success mt-1">Respon: {{ $req->response_note }}</span>
                             @endif
 
-                            <div class="mt-2 d-flex gap-2">
+                            <div class="mt-2 d-flex flex-wrap gap-2 align-items-center">
                                 @if ($req->status === 'pending')
                                     <form action="{{ route('pharmacy.requests.respond', $req) }}" method="POST" class="d-inline">
                                         @csrf
                                         <input type="hidden" name="status" value="available">
-                                        <button type="submit" class="fg-btn-sm success">Ada</button>
+                                        <button type="submit" class="fg-btn-sm success">
+                                            <i class="bi bi-check2"></i> Ada
+                                        </button>
                                     </form>
                                     <form action="{{ route('pharmacy.requests.respond', $req) }}" method="POST" class="d-inline">
                                         @csrf
                                         <input type="hidden" name="status" value="unavailable">
-                                        <button type="submit" class="fg-btn-sm danger">Kosong</button>
+                                        <button type="submit" class="fg-btn-sm danger">
+                                            <i class="bi bi-x-lg"></i> Kosong
+                                        </button>
                                     </form>
                                 @endif
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold"
+                                        style="color: var(--fg-green-d); font-size: .82rem;"
+                                        data-bs-toggle="collapse" data-bs-target="#respondFormMobile{{ $req->id }}">
+                                    {{ $req->status === 'pending' ? '+ Beri Catatan' : 'Ubah Respon' }}
+                                </button>
+                            </div>
+
+                            <div class="collapse mt-2" id="respondFormMobile{{ $req->id }}">
+                                <form action="{{ route('pharmacy.requests.respond', $req) }}" method="POST"
+                                      class="p-2 border rounded" style="background: var(--fg-mint-2); border-color: var(--fg-line) !important;">
+                                    @csrf
+                                    <select name="status" class="form-select form-select-sm mb-2">
+                                        <option value="available" {{ $req->status === 'available' ? 'selected' : '' }}>Tersedia</option>
+                                        <option value="unavailable" {{ $req->status === 'unavailable' ? 'selected' : '' }}>Tidak Tersedia</option>
+                                    </select>
+                                    <textarea name="response_note" class="form-control form-control-sm mb-2" rows="2"
+                                              placeholder="Catatan tambahan untuk customer...">{{ $req->response_note }}</textarea>
+                                    <button type="submit" class="fg-btn-sm success w-100 justify-content-center">Kirim Respon</button>
+                                </form>
                             </div>
                         </div>
                         <div>

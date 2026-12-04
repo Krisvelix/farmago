@@ -197,7 +197,7 @@ class PharmacyController extends Controller
 
         $confirmationRequest->update([
             'status' => $validated['status'],
-            'response_note' => $validated['response_note'],
+            'response_note' => $validated['response_note'] ?? null,
             'responded_at' => now(),
         ]);
 
