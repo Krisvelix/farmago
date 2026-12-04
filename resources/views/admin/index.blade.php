@@ -31,14 +31,14 @@
                 <span class="fg-btn-sm success mt-3">Buka verifikasi <i class="bi bi-arrow-right"></i></span>
             </div>
         </a>
-        <div class="fg-card fg-card-pad h-100">
+        <a href="{{ url('/admin/data') }}" class="fg-card fg-card-pad text-decoration-none h-100">
             <div class="fg-stat p-0 border-0 shadow-none">
                 <div class="ico"><i class="bi bi-bar-chart"></i></div>
                 <div class="num">Data Farmago</div>
-                <div class="lbl">Ringkasan aktivitas dan pengelolaan data akan tersedia di sini.</div>
-                <span class="fg-tag neutral mt-3">Segera hadir</span>
+                <div class="lbl">Ringkasan aktivitas pengguna, apotek, obat, dan permintaan stok.</div>
+                <span class="fg-btn-sm success mt-3">Lihat ringkasan <i class="bi bi-arrow-right"></i></span>
             </div>
-        </div>
+        </a>
     </div>
 
     <div class="fg-note mt-4"><i class="bi bi-info-circle-fill"></i><span>Gunakan menu di atas untuk berpindah antar area administrasi.</span></div>
