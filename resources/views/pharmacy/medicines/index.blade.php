@@ -59,7 +59,8 @@
         </div>
     @else
         <div class="fg-card" style="overflow: hidden;">
-            <table class="fg-table">
+            <div class="table-responsive">
+                <table class="fg-table">
                 <thead>
                     <tr>
                         <th style="width: 50px;">No</th>
@@ -119,11 +120,11 @@
                                         <i class="bi bi-pencil"></i> Edit
                                     </a>
                                     <form action="{{ route('pharmacy.medicines.destroy', $medicine) }}" method="POST" class="d-inline"
-                                          onsubmit="return confirm('Hapus obat {{ $medicine->name }}? Tindakan ini tidak dapat dibatalkan.')">
+                                          onsubmit="return confirm({{ Js::from("Hapus obat {$medicine->name}? Tindakan ini tidak dapat dibatalkan.") }})">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="fg-btn-sm danger" title="Hapus obat">
-                                            <i class="bi bi-trash"></i>
+                                            <i class="bi bi-trash"></i> Hapus
                                         </button>
                                     </form>
                                 </div>
@@ -132,6 +133,7 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
         </div>
 
         @if ($medicines->hasPages())

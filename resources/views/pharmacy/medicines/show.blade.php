@@ -37,9 +37,17 @@
                 <div class="s">per {{ $medicine->unit }}</div>
             </div>
             <div class="d-flex gap-2 w-100">
-                <a href="{{ route('pharmacy.medicines.edit', $medicine) }}" class="fg-btn-sm outline w-100 justify-content-center">
+                <a href="{{ route('pharmacy.medicines.edit', $medicine) }}" class="fg-btn-sm outline flex-fill justify-content-center">
                     <i class="bi bi-pencil"></i> Edit
                 </a>
+                <form action="{{ route('pharmacy.medicines.destroy', $medicine) }}" method="POST" class="flex-fill"
+                      onsubmit="return confirm({{ Js::from("Hapus obat {$medicine->name}? Tindakan ini tidak dapat dibatalkan.") }})">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="fg-btn-sm danger w-100 justify-content-center">
+                        <i class="bi bi-trash"></i> Hapus
+                    </button>
+                </form>
             </div>
         </div>
     </div>
