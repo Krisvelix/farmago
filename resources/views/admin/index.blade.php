@@ -18,7 +18,7 @@
         <a href="{{ url('/admin/users') }}" class="fg-card fg-card-pad text-decoration-none h-100">
             <div class="fg-stat p-0 border-0 shadow-none">
                 <div class="ico"><i class="bi bi-people"></i></div>
-                <div class="num">Pengguna</div>
+                <div class="num">{{ $userCount }} Pengguna</div>
                 <div class="lbl">Lihat, tambah, ubah, dan kelola akun pengguna Farmago.</div>
                 <span class="fg-btn-sm success mt-3">Kelola pengguna <i class="bi bi-arrow-right"></i></span>
             </div>
@@ -26,16 +26,22 @@
         <a href="{{ url('/admin/pharmacies') }}" class="fg-card fg-card-pad text-decoration-none h-100">
             <div class="fg-stat p-0 border-0 shadow-none">
                 <div class="ico"><i class="bi bi-shop"></i></div>
-                <div class="num">Apotek</div>
-                <div class="lbl">Periksa pendaftaran dan verifikasi apotek yang masuk.</div>
+                <div class="num">{{ $pharmacyCount }} Apotek</div>
+                <div class="lbl">
+                    @if ($pendingPharmacyCount > 0)
+                        {{ $pendingPharmacyCount }} pendaftaran menunggu verifikasi admin.
+                    @else
+                        Semua pendaftaran apotek sudah ditinjau.
+                    @endif
+                </div>
                 <span class="fg-btn-sm success mt-3">Buka verifikasi <i class="bi bi-arrow-right"></i></span>
             </div>
         </a>
         <a href="{{ url('/admin/data') }}" class="fg-card fg-card-pad text-decoration-none h-100">
             <div class="fg-stat p-0 border-0 shadow-none">
                 <div class="ico"><i class="bi bi-bar-chart"></i></div>
-                <div class="num">Data Farmago</div>
-                <div class="lbl">Ringkasan aktivitas pengguna, apotek, obat, dan permintaan stok.</div>
+                <div class="num">{{ $medicineCount }} Obat</div>
+                <div class="lbl">{{ $requestCount }} permintaan konfirmasi stok tercatat di database.</div>
                 <span class="fg-btn-sm success mt-3">Lihat ringkasan <i class="bi bi-arrow-right"></i></span>
             </div>
         </a>

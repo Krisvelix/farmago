@@ -155,6 +155,21 @@ class ConfirmationRequestTest extends TestCase
             ->assertDontSee('14 Nov 2026 09:15');
     }
 
+    public function test_customer_pages_use_database_only_without_hardcoded_fallback(): void
+    {
+        $customer = User::factory()->create(['role' => 'customer']);
+
+        $this->actingAs($customer)->get(route('customer.medicines'))
+            ->assertOk()
+            ->assertSee('Belum ada obat tersedia')
+            ->assertDontSee('Apotek Kimia Farma Kedaton');
+
+        $this->actingAs($customer)->get(route('customer.pharmacies'))
+            ->assertOk()
+            ->assertSee('Belum ada apotek terverifikasi')
+            ->assertDontSee('Apotek Kimia Farma Kedaton');
+    }
+
     private function requestFixtures(): array
     {
         $customer = User::factory()->create(['role' => 'customer']);

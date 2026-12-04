@@ -325,10 +325,28 @@ class CustomerController extends Controller
     }
 
     /**
-     * Mengambil data obat dan apotek.
+     * Mengambil data obat dan apotek langsung dari database.
      */
     private function data(): array
     {
+        $pharmacies = Pharmacy::where('verification_status', 'approved')
+            ->withCount(['medicines' => function ($query) {
+                $query->where('is_available', true);
+            }])
+            ->orderBy('pharmacy_name')
+            ->get()
+            ->map(function (Pharmacy $pharmacy) {
+                return [
+                    'id' => $pharmacy->id,
+                    'name' => $pharmacy->pharmacy_name,
+                    'address' => $pharmacy->address,
+                    'phone' => $pharmacy->phone,
+                    'medicine_count' => $pharmacy->medicines_count,
+                ];
+            })
+            ->values()
+            ->toArray();
+
         $dbMedicines = Medicine::with('pharmacy')
             ->where('is_available', true)
             ->whereHas('pharmacy', function ($query) {
@@ -336,201 +354,41 @@ class CustomerController extends Controller
             })
             ->get();
 
-        if ($dbMedicines->isNotEmpty()) {
-            $pharmaciesMap = [];
-            $medicinesGrouped = [];
+        $medicinesGrouped = [];
 
-            foreach ($dbMedicines as $medicine) {
-                $pharmacy = $medicine->pharmacy;
+        foreach ($dbMedicines as $medicine) {
+            $pharmacy = $medicine->pharmacy;
+            $key = strtolower(trim($medicine->name));
 
-                if ($pharmacy) {
-                    if (!isset($pharmaciesMap[$pharmacy->id])) {
-                        $pharmaciesMap[$pharmacy->id] = [
-                            'id' => $pharmacy->id,
-                            'name' => $pharmacy->pharmacy_name,
-                            'address' => $pharmacy->address,
-                            'phone' => $pharmacy->phone,
-                            'medicine_count' => 0,
-                        ];
-                    }
-
-                    $pharmaciesMap[$pharmacy->id]['medicine_count']++;
-                }
-
-                $key = strtolower(trim($medicine->name));
-
-                if (!isset($medicinesGrouped[$key])) {
-                    $medicinesGrouped[$key] = [
-                        'id' => $medicine->id,
-                        'name' => $medicine->name,
-                        'category' => $medicine->category ?? 'Umum',
-                        'description' => $medicine->description ?? '',
-                        'offers' => [],
-                    ];
-                }
-
-                if ($pharmacy) {
-                    $medicinesGrouped[$key]['offers'][] = [
-                        'medicine_id' => $medicine->id,
-                        'pharmacy_id' => $pharmacy->id,
-                        'pharmacy' => $pharmacy->pharmacy_name,
-                        'address' => $pharmacy->address,
-                        'price' => $medicine->price,
-                        'stock' => $medicine->stock,
-                    ];
-                }
+            if (!isset($medicinesGrouped[$key])) {
+                $medicinesGrouped[$key] = [
+                    'id' => $medicine->id,
+                    'name' => $medicine->name,
+                    'category' => $medicine->category ?? 'Umum',
+                    'description' => $medicine->description ?? '',
+                    'offers' => [],
+                ];
             }
 
-            $medicines = array_values($medicinesGrouped);
-
-            foreach ($medicines as &$medicine) {
-                $medicine['min_price'] = count($medicine['offers']) > 0
-                    ? min(array_column($medicine['offers'], 'price'))
-                    : 0;
-
-                $medicine['pharmacy_total'] = count($medicine['offers']);
+            if ($pharmacy) {
+                $medicinesGrouped[$key]['offers'][] = [
+                    'medicine_id' => $medicine->id,
+                    'pharmacy_id' => $pharmacy->id,
+                    'pharmacy' => $pharmacy->pharmacy_name,
+                    'address' => $pharmacy->address,
+                    'price' => $medicine->price,
+                    'stock' => $medicine->stock,
+                ];
             }
-
-            unset($medicine);
-
-            $pharmacies = array_values($pharmaciesMap);
-
-            return compact('pharmacies', 'medicines');
         }
 
-        // Data contoh untuk tampilan ketika database belum memiliki obat.
-        $pharmacies = [
-            [
-                'id' => 1,
-                'name' => 'Apotek Sehat Sentosa',
-                'address' => 'Jl. Teuku Umar No. 12, Bandar Lampung',
-                'phone' => '0721-123456',
-                'medicine_count' => 24,
-            ],
-            [
-                'id' => 2,
-                'name' => 'Apotek Kimia Farma Kedaton',
-                'address' => 'Jl. Pramuka No. 45, Kedaton',
-                'phone' => '0721-654321',
-                'medicine_count' => 58,
-            ],
-            [
-                'id' => 3,
-                'name' => 'Apotek Medika Raya',
-                'address' => 'Jl. Z.A. Pagar Alam No. 8, Rajabasa',
-                'phone' => '0721-778899',
-                'medicine_count' => 31,
-            ],
-        ];
-
-        $medicines = [
-            [
-                'id' => 1,
-                'name' => 'Paracetamol 500 mg',
-                'category' => 'Pereda demam & nyeri',
-                'description' => 'Obat untuk meredakan demam dan nyeri ringan hingga sedang, seperti sakit kepala dan sakit gigi.',
-                'offers' => [
-                    [
-                        'pharmacy_id' => 1,
-                        'pharmacy' => 'Apotek Sehat Sentosa',
-                        'address' => 'Jl. Teuku Umar No. 12',
-                        'price' => 5000,
-                        'stock' => 120,
-                    ],
-                    [
-                        'pharmacy_id' => 2,
-                        'pharmacy' => 'Apotek Kimia Farma Kedaton',
-                        'address' => 'Jl. Pramuka No. 45',
-                        'price' => 6000,
-                        'stock' => 8,
-                    ],
-                    [
-                        'pharmacy_id' => 3,
-                        'pharmacy' => 'Apotek Medika Raya',
-                        'address' => 'Jl. Z.A. Pagar Alam No. 8',
-                        'price' => 5500,
-                        'stock' => 0,
-                    ],
-                ],
-            ],
-            [
-                'id' => 2,
-                'name' => 'Amoxicillin 500 mg',
-                'category' => 'Antibiotik (dengan resep)',
-                'description' => 'Antibiotik untuk infeksi bakteri. Penggunaan harus sesuai resep dokter.',
-                'offers' => [
-                    [
-                        'pharmacy_id' => 2,
-                        'pharmacy' => 'Apotek Kimia Farma Kedaton',
-                        'address' => 'Jl. Pramuka No. 45',
-                        'price' => 15000,
-                        'stock' => 40,
-                    ],
-                    [
-                        'pharmacy_id' => 3,
-                        'pharmacy' => 'Apotek Medika Raya',
-                        'address' => 'Jl. Z.A. Pagar Alam No. 8',
-                        'price' => 14000,
-                        'stock' => 5,
-                    ],
-                ],
-            ],
-            [
-                'id' => 3,
-                'name' => 'Cetirizine 10 mg',
-                'category' => 'Antihistamin',
-                'description' => 'Obat untuk meredakan gejala alergi seperti bersin, gatal, dan hidung berair.',
-                'offers' => [
-                    [
-                        'pharmacy_id' => 1,
-                        'pharmacy' => 'Apotek Sehat Sentosa',
-                        'address' => 'Jl. Teuku Umar No. 12',
-                        'price' => 8000,
-                        'stock' => 30,
-                    ],
-                ],
-            ],
-            [
-                'id' => 4,
-                'name' => 'Antasida Doen',
-                'category' => 'Obat maag',
-                'description' => 'Obat untuk meredakan gejala sakit maag dan kelebihan asam lambung.',
-                'offers' => [
-                    [
-                        'pharmacy_id' => 1,
-                        'pharmacy' => 'Apotek Sehat Sentosa',
-                        'address' => 'Jl. Teuku Umar No. 12',
-                        'price' => 3000,
-                        'stock' => 75,
-                    ],
-                    [
-                        'pharmacy_id' => 3,
-                        'pharmacy' => 'Apotek Medika Raya',
-                        'address' => 'Jl. Z.A. Pagar Alam No. 8',
-                        'price' => 3500,
-                        'stock' => 60,
-                    ],
-                ],
-            ],
-            [
-                'id' => 5,
-                'name' => 'Vitamin C 500 mg',
-                'category' => 'Suplemen',
-                'description' => 'Suplemen untuk membantu menjaga daya tahan tubuh.',
-                'offers' => [
-                    [
-                        'pharmacy_id' => 2,
-                        'pharmacy' => 'Apotek Kimia Farma Kedaton',
-                        'address' => 'Jl. Pramuka No. 45',
-                        'price' => 12000,
-                        'stock' => 200,
-                    ],
-                ],
-            ],
-        ];
+        $medicines = array_values($medicinesGrouped);
 
         foreach ($medicines as &$medicine) {
-            $medicine['min_price'] = min(array_column($medicine['offers'], 'price'));
+            $medicine['min_price'] = count($medicine['offers']) > 0
+                ? min(array_column($medicine['offers'], 'price'))
+                : 0;
+
             $medicine['pharmacy_total'] = count($medicine['offers']);
         }
 

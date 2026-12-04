@@ -44,7 +44,13 @@ Route::middleware(['auth', 'active', 'role:admin'])
     ->prefix('admin')
     ->group(function () {
         Route::get('/dashboard', function () {
-            return view('admin.index');
+            return view('admin.index', [
+                'userCount' => \App\Models\User::count(),
+                'pharmacyCount' => \App\Models\Pharmacy::count(),
+                'pendingPharmacyCount' => \App\Models\Pharmacy::where('verification_status', 'pending')->count(),
+                'medicineCount' => \App\Models\Medicine::count(),
+                'requestCount' => \App\Models\ConfirmationRequest::count(),
+            ]);
         })->name('admin.dashboard');
 
         Route::get('/data', [DataController::class, 'index'])->name('admin.data');

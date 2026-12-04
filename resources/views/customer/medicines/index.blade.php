@@ -85,14 +85,19 @@
     @else
         <div class="fg-card fg-empty mt-4">
             <div class="ico"><i class="bi bi-search"></i></div>
-            <h3>&ldquo;{{ $q }}&rdquo; belum ketemu</h3>
-            <p>Cek ejaan atau coba nama lain, misalnya nama zat aktifnya.</p>
-            <div class="fg-chips mb-3">
-                @foreach ($suggestions as $s)
-                    <a class="fg-chip" href="{{ route('customer.medicines', ['q' => $s]) }}">{{ $s }}</a>
-                @endforeach
-            </div>
-            <a href="{{ route('customer.medicines') }}" class="fg-btn">Lihat semua obat</a>
+            @if ($q !== '')
+                <h3>&ldquo;{{ $q }}&rdquo; belum ketemu</h3>
+                <p>Cek ejaan atau coba nama lain, misalnya nama zat aktifnya.</p>
+                <div class="fg-chips mb-3">
+                    @foreach ($suggestions as $s)
+                        <a class="fg-chip" href="{{ route('customer.medicines', ['q' => $s]) }}">{{ $s }}</a>
+                    @endforeach
+                </div>
+                <a href="{{ route('customer.medicines') }}" class="fg-btn">Lihat semua obat</a>
+            @else
+                <h3>Belum ada obat tersedia</h3>
+                <p>Obat dari apotek terverifikasi akan muncul di sini setelah ditambahkan.</p>
+            @endif
         </div>
     @endif
 @endsection
