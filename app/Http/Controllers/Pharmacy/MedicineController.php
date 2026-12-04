@@ -19,12 +19,14 @@ class MedicineController extends Controller
 
         $q = trim((string) $request->query('q', ''));
         $category = trim((string) $request->query('category', ''));
+        $filter = (string) $request->query('filter', 'all');
 
         $query = $pharmacy->medicines();
 
         if ($q !== '') {
             $query->where(function ($sub) use ($q) {
                 $sub->where('name', 'like', "%{$q}%")
+                    ->orWhere('category', 'like', "%{$q}%")
                     ->orWhere('description', 'like', "%{$q}%");
             });
         }
@@ -33,10 +35,20 @@ class MedicineController extends Controller
             $query->where('category', $category);
         }
 
+        if ($filter === 'out_of_stock') {
+            $query->where('stock', '<=', 0);
+        } elseif ($filter === 'low_stock') {
+            $query->where('stock', '>', 0)->where('stock', '<=', 10);
+        } elseif ($filter === 'available') {
+            $query->where('stock', '>', 0)->where('is_available', true);
+        } elseif ($filter === 'unavailable') {
+            $query->where('is_available', false);
+        }
+
         $medicines = $query->latest()->paginate(10)->withQueryString();
         $categories = $pharmacy->medicines()->whereNotNull('category')->distinct()->pluck('category');
 
-        return view('pharmacy.medicines.index', compact('pharmacy', 'medicines', 'categories', 'q', 'category'));
+        return view('pharmacy.medicines.index', compact('pharmacy', 'medicines', 'categories', 'q', 'category', 'filter'));
     }
 
     public function create()
@@ -72,7 +84,7 @@ class MedicineController extends Controller
 
         $pharmacy->medicines()->create([
             ...$validated,
-            'is_available' => $request->boolean('is_available', $validated['stock'] > 0),
+            'is_available' => $request->boolean('is_available'),
         ]);
 
         return redirect()->route('pharmacy.medicines.index')
@@ -124,7 +136,7 @@ class MedicineController extends Controller
 
         $medicine->update([
             ...$validated,
-            'is_available' => $request->boolean('is_available', $validated['stock'] > 0),
+            'is_available' => $request->boolean('is_available'),
         ]);
 
         return redirect()->route('pharmacy.medicines.index')

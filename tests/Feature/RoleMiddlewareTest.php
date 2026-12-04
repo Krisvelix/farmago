@@ -100,4 +100,34 @@ class RoleMiddlewareTest extends TestCase
         $response->assertRedirect('/login');
         $this->assertGuest();
     }
+
+    public function test_user_can_register_as_pharmacy_or_customer_but_not_admin(): void
+    {
+        $this->get('/register?role=pharmacy')
+            ->assertOk()
+            ->assertSee('Apotek');
+
+        $this->post('/register', [
+            'name' => 'Apotek Baru',
+            'email' => 'apotekbaru@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => 'pharmacy',
+        ])->assertRedirect('/dashboard');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'apotekbaru@example.com',
+            'role' => 'pharmacy',
+        ]);
+
+        auth()->logout();
+
+        $this->post('/register', [
+            'name' => 'Admin Palsu',
+            'email' => 'adminpalsu@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => 'admin',
+        ])->assertSessionHasErrors('role');
+    }
 }

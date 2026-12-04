@@ -147,7 +147,7 @@ class PharmacyController extends Controller
         $medicine->update([
             'price' => $validated['price'],
             'stock' => $validated['stock'],
-            'is_available' => $request->boolean('is_available', $validated['stock'] > 0),
+            'is_available' => $request->boolean('is_available'),
         ]);
 
         return back()->with('success', "Stok dan harga obat '{$medicine->name}' berhasil diperbarui.");

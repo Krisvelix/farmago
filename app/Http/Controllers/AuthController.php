@@ -9,25 +9,30 @@ use Illuminate\Support\Facades\Auth;
 class AuthController extends Controller
 {
     // Menampilkan halaman register
-    public function showRegister()
+    public function showRegister(Request $request)
     {
-        return view('auth.register');
+        $selectedRole = in_array($request->query('role'), ['customer', 'pharmacy'], true)
+            ? $request->query('role')
+            : 'customer';
+
+        return view('auth.register', compact('selectedRole'));
     }
 
-    // Memproses pendaftaran customer
+    // Memproses pendaftaran customer atau apotek
     public function register(Request $request)
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'password' => 'required|string|min:8|confirmed',
+            'role' => 'nullable|in:customer,pharmacy',
         ]);
 
         $user = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => $validated['password'],
-            'role' => 'customer',
+            'role' => $validated['role'] ?? 'customer',
             'is_active' => true,
         ]);
 

@@ -51,8 +51,32 @@
                 </div>
             @endif
 
+            @php
+                $activeRole = old('role', $selectedRole ?? 'customer');
+            @endphp
+
             <form action="{{ url('/register') }}" method="POST">
                 @csrf
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small d-block">Daftar Sebagai</label>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <input type="radio" class="btn-check" name="role" id="role-customer" value="customer"
+                                   {{ $activeRole === 'customer' ? 'checked' : '' }}>
+                            <label class="btn btn-outline-success w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2" for="role-customer">
+                                <i class="bi bi-person"></i> Customer
+                            </label>
+                        </div>
+                        <div class="col-6">
+                            <input type="radio" class="btn-check" name="role" id="role-pharmacy" value="pharmacy"
+                                   {{ $activeRole === 'pharmacy' ? 'checked' : '' }}>
+                            <label class="btn btn-outline-success w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2" for="role-pharmacy">
+                                <i class="bi bi-shop"></i> Apotek
+                            </label>
+                        </div>
+                    </div>
+                </div>
 
                 <div class="mb-3">
                     <label for="name" class="form-label fw-semibold small">Nama Lengkap</label>

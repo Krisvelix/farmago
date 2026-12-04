@@ -550,53 +550,20 @@ class CustomerController extends Controller
                 ->latest()
                 ->get();
 
-            if ($userRequests->isNotEmpty()) {
-                return $userRequests->map(function ($request) {
-                    return [
-                        'date' => $request->created_at->translatedFormat('d M Y H:i'),
-                        'medicine' => $request->medicine->name ?? 'Obat',
-                        'pharmacy' => $request->pharmacy->pharmacy_name ?? 'Apotek',
-                        'quantity' => $request->quantity,
-                        'note' => $request->note,
-                        'status' => $request->status,
-                        'response_note' => $request->response_note,
-                        'responded_at' => $request->responded_at?->translatedFormat('d M Y H:i'),
-                    ];
-                })->toArray();
-            }
+            return $userRequests->map(function ($request) {
+                return [
+                    'date' => $request->created_at->translatedFormat('d M Y H:i'),
+                    'medicine' => $request->medicine->name ?? 'Obat',
+                    'pharmacy' => $request->pharmacy->pharmacy_name ?? 'Apotek',
+                    'quantity' => $request->quantity,
+                    'note' => $request->note,
+                    'status' => $request->status,
+                    'response_note' => $request->response_note,
+                    'responded_at' => $request->responded_at?->translatedFormat('d M Y H:i'),
+                ];
+            })->toArray();
         }
 
-        return [
-            [
-                'date' => '14 Nov 2026 09:15',
-                'medicine' => 'Paracetamol 500 mg',
-                'pharmacy' => 'Apotek Sehat Sentosa',
-                'quantity' => 1,
-                'note' => null,
-                'status' => 'available',
-                'response_note' => null,
-                'responded_at' => null,
-            ],
-            [
-                'date' => '13 Nov 2026 16:40',
-                'medicine' => 'Amoxicillin 500 mg',
-                'pharmacy' => 'Apotek Medika Raya',
-                'quantity' => 1,
-                'note' => null,
-                'status' => 'pending',
-                'response_note' => null,
-                'responded_at' => null,
-            ],
-            [
-                'date' => '12 Nov 2026 11:02',
-                'medicine' => 'Cetirizine 10 mg',
-                'pharmacy' => 'Apotek Kimia Farma Kedaton',
-                'quantity' => 1,
-                'note' => null,
-                'status' => 'unavailable',
-                'response_note' => null,
-                'responded_at' => null,
-            ],
-        ];
+        return [];
     }
 }

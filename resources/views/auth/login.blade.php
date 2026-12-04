@@ -36,7 +36,7 @@
 
         <main class="fg-auth-main">
             <h1>Masuk ke Akun</h1>
-            <p class="fg-muted mb-4">Find Medicine, Find Pharmacy</p>
+            <p class="fg-muted mb-4">Masuk sebagai Customer, Apotek, atau Admin</p>
 
             @if ($errors->any())
                 <div class="fg-flash fg-flash-error mb-3" role="alert">
@@ -77,10 +77,17 @@
                 </button>
             </form>
 
-            <p class="text-center fg-muted small mt-4 mb-0">
-                Belum punya akun?
-                <a href="{{ url('/register') }}" class="fw-semibold text-decoration-none">Daftar sebagai Customer</a>
-            </p>
+            <div class="text-center fg-muted small mt-4 mb-0">
+                <div class="mb-2">Belum punya akun?</div>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a href="{{ url('/register?role=customer') }}" class="fg-btn-sm outline">
+                        <i class="bi bi-person"></i> Daftar sebagai Customer
+                    </a>
+                    <a href="{{ url('/register?role=pharmacy') }}" class="fg-btn-sm outline">
+                        <i class="bi bi-shop"></i> Daftar sebagai Apotek
+                    </a>
+                </div>
+            </div>
         </main>
     </div>
 </div>

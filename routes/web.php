@@ -69,7 +69,7 @@ Route::middleware(['auth', 'active', 'role:pharmacy'])
         Route::middleware('pharmacy.approved')->group(function () {
             Route::resource('medicines', MedicineController::class);
 
-            Route::get('/stock-price', [PharmacyController::class, 'stock'])->name('stock');
+            Route::get('/stock-price', [MedicineController::class, 'index'])->name('stock');
             Route::put('/stock-price/{medicine}', [PharmacyController::class, 'updateStock'])->name('stock.update');
 
             Route::get('/requests', [PharmacyController::class, 'requests'])->name('requests');

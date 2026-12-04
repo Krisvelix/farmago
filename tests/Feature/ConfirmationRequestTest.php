@@ -133,6 +133,28 @@ class ConfirmationRequestTest extends TestCase
             ->assertJsonPath('data.0.name', $pharmacy->pharmacy_name);
     }
 
+    public function test_new_customer_does_not_see_other_or_sample_confirmation_history(): void
+    {
+        $otherCustomer = User::factory()->create(['role' => 'customer']);
+        $newCustomer = User::factory()->create(['role' => 'customer']);
+        [$_, $pharmacy, $medicine] = $this->requestFixtures();
+
+        ConfirmationRequest::create([
+            'customer_id' => $otherCustomer->id,
+            'pharmacy_id' => $pharmacy->id,
+            'medicine_id' => $medicine->id,
+            'quantity' => 5,
+            'note' => 'Permintaan milik user lain.',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($newCustomer)->get(route('customer.requests'))
+            ->assertOk()
+            ->assertSee('Belum ada permintaan')
+            ->assertDontSee('Permintaan milik user lain.')
+            ->assertDontSee('14 Nov 2026 09:15');
+    }
+
     private function requestFixtures(): array
     {
         $customer = User::factory()->create(['role' => 'customer']);

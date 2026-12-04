@@ -295,4 +295,73 @@ class PharmacyMedicineTest extends TestCase
             'response_note' => null,
         ]);
     }
+
+    public function test_pharmacy_can_toggle_medicine_unavailable_even_when_stock_is_positive(): void
+    {
+        $pharmacyUser = User::factory()->create(['role' => 'pharmacy']);
+        $pharmacy = Pharmacy::create([
+            'user_id' => $pharmacyUser->id,
+            'pharmacy_name' => 'Apotek Sukses',
+            'owner_name' => 'apt. Jane Doe',
+            'phone' => '08123456780',
+            'address' => 'Jl. Merdeka No. 10',
+            'verification_status' => 'approved',
+        ]);
+
+        $medicine = Medicine::create([
+            'pharmacy_id' => $pharmacy->id,
+            'name' => 'Amoxicillin 500 mg',
+            'category' => 'Antibiotik',
+            'price' => 15000,
+            'stock' => 25,
+            'unit' => 'Strip',
+            'is_available' => true,
+        ]);
+
+        // Uncheck is_available (omitted from request) while stock > 0 via inline updateStock
+        $this->actingAs($pharmacyUser)
+            ->put('/pharmacy/stock-price/' . $medicine->id, [
+                'price' => 15000,
+                'stock' => 25,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('medicines', [
+            'id' => $medicine->id,
+            'stock' => 25,
+            'is_available' => false,
+        ]);
+
+        // Toggle back to available
+        $this->actingAs($pharmacyUser)
+            ->put('/pharmacy/stock-price/' . $medicine->id, [
+                'price' => 15000,
+                'stock' => 25,
+                'is_available' => '1',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('medicines', [
+            'id' => $medicine->id,
+            'stock' => 25,
+            'is_available' => true,
+        ]);
+
+        // Uncheck is_available while stock > 0 via full medicine update
+        $this->actingAs($pharmacyUser)
+            ->put('/pharmacy/medicines/' . $medicine->id, [
+                'name' => 'Amoxicillin 500 mg',
+                'category' => 'Antibiotik',
+                'price' => 15000,
+                'stock' => 25,
+                'unit' => 'Strip',
+            ])
+            ->assertRedirect('/pharmacy/medicines');
+
+        $this->assertDatabaseHas('medicines', [
+            'id' => $medicine->id,
+            'stock' => 25,
+            'is_available' => false,
+        ]);
+    }
 }

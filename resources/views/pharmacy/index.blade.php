@@ -57,7 +57,7 @@
             <div class="num">{{ $stats['total_medicines'] }}</div>
             <div class="lbl">Total Obat Terdaftar</div>
         </a>
-        <a href="{{ $isApproved ? route('pharmacy.stock', ['filter' => 'low_stock']) : '#' }}" class="fg-stat">
+        <a href="{{ $isApproved ? route('pharmacy.medicines.index', ['filter' => 'low_stock']) : '#' }}" class="fg-stat">
             <div class="ico" style="background: var(--fg-amber-bg); color: var(--fg-amber);">
                 <i class="bi bi-exclamation-triangle"></i>
             </div>
@@ -84,34 +84,18 @@
         <span class="small fg-muted">Akses cepat modul apotek</span>
     </div>
 
-    <div class="fg-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
+    <div class="fg-grid">
         <div class="fg-card fg-card-pad d-flex flex-column justify-content-between">
             <div>
                 <div class="fg-stat-ico mb-3 d-inline-flex align-items-center justify-content-center"
                      style="width: 44px; height: 44px; border-radius: 12px; background: var(--fg-mint); color: var(--fg-green-d); font-size: 1.25rem;">
                     <i class="bi bi-capsule"></i>
                 </div>
-                <h3 class="h5 fw-bold mb-1">Katalog Obat</h3>
-                <p class="fg-muted small mb-3">Tambah, edit informasi, kategori, dan deskripsi obat.</p>
+                <h3 class="h5 fw-bold mb-1">Katalog & Stok Obat</h3>
+                <p class="fg-muted small mb-3">Tambah, edit, hapus, serta perbarui stok, harga, dan ketersediaan obat secara langsung.</p>
             </div>
             @if ($isApproved)
-                <a href="{{ route('pharmacy.medicines.index') }}" class="fg-btn ghost"><i class="bi bi-arrow-right"></i> Kelola Obat</a>
-            @else
-                <button class="fg-btn" disabled>Perlu Verifikasi</button>
-            @endif
-        </div>
-
-        <div class="fg-card fg-card-pad d-flex flex-column justify-content-between">
-            <div>
-                <div class="fg-stat-ico mb-3 d-inline-flex align-items-center justify-content-center"
-                     style="width: 44px; height: 44px; border-radius: 12px; background: var(--fg-mint); color: var(--fg-green-d); font-size: 1.25rem;">
-                    <i class="bi bi-sliders"></i>
-                </div>
-                <h3 class="h5 fw-bold mb-1">Stok & Harga Cepat</h3>
-                <p class="fg-muted small mb-3">Perbarui stok dan nominal harga tanpa buka edit satu per satu.</p>
-            </div>
-            @if ($isApproved)
-                <a href="{{ route('pharmacy.stock') }}" class="fg-btn ghost"><i class="bi bi-arrow-right"></i> Update Stok</a>
+                <a href="{{ route('pharmacy.medicines.index') }}" class="fg-btn ghost"><i class="bi bi-arrow-right"></i> Kelola Data Obat</a>
             @else
                 <button class="fg-btn" disabled>Perlu Verifikasi</button>
             @endif
