@@ -1,11 +1,11 @@
 @extends('pharmacy.layouts.app')
 
-@section('title', 'Permintaan Konfirmasi')
+@section('title', 'Riwayat Pembelian Customer')
 
 @section('content')
     <div class="fg-page-head">
-        <h1>Permintaan Konfirmasi Customer</h1>
-        <p>Pantau dan tanggapi pertanyaan ketersediaan obat yang masuk ke {{ $pharmacy->pharmacy_name }}.</p>
+        <h1>Riwayat Pembelian Customer</h1>
+        <p>Pantau dan tanggapi riwayat permintaan pembelian obat yang masuk ke {{ $pharmacy->pharmacy_name }}.</p>
     </div>
 
     @if ($errors->any())
@@ -44,8 +44,8 @@
     @if ($requests->isEmpty())
         <div class="fg-card fg-empty">
             <div class="ico"><i class="bi bi-chat-dots"></i></div>
-            <h3>Belum ada permintaan</h3>
-            <p>Saat customer meminta konfirmasi stok obat di apotek Anda, daftarnya akan muncul di sini.</p>
+            <h3>Belum ada riwayat pembelian</h3>
+            <p>Saat customer meminta konfirmasi stok obat di apotek Anda, riwayat pembeliannya akan muncul di sini.</p>
         </div>
     @else
         {{-- Tampilan Desktop (Tabel) --}}

@@ -19,7 +19,7 @@
         $nav = [
             ['route' => 'pharmacy.dashboard',       'match' => 'pharmacy.dashboard',                    'label' => 'Dashboard',     'short' => 'Dashboard',  'icon' => 'bi-grid-1x2'],
             ['route' => 'pharmacy.medicines.index', 'match' => ['pharmacy.medicines*', 'pharmacy.stock*'], 'label' => 'Data Obat',     'short' => 'Obat',       'icon' => 'bi-capsule'],
-            ['route' => 'pharmacy.requests',        'match' => 'pharmacy.requests*',                    'label' => 'Permintaan',    'short' => 'Permintaan', 'icon' => 'bi-chat-left-dots'],
+            ['route' => 'pharmacy.requests',        'match' => 'pharmacy.requests*',                    'label' => 'Riwayat',        'short' => 'Riwayat',     'icon' => 'bi-chat-left-dots'],
             ['route' => 'pharmacy.vouchers.index',  'match' => 'pharmacy.vouchers*',                    'label' => 'Voucher',       'short' => 'Voucher',    'icon' => 'bi-ticket-perforated'],
             ['route' => 'pharmacy.profile',         'match' => 'pharmacy.profile*',                     'label' => 'Profil Apotek', 'short' => 'Profil',     'icon' => 'bi-shop'],
         ];

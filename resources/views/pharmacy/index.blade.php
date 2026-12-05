@@ -107,7 +107,7 @@
                      style="width: 44px; height: 44px; border-radius: 12px; background: var(--fg-amber-bg); color: var(--fg-amber); font-size: 1.25rem;">
                     <i class="bi bi-chat-left-text"></i>
                 </div>
-                <h3 class="h5 fw-bold mb-1">Permintaan Customer</h3>
+                <h3 class="h5 fw-bold mb-1">Riwayat Pembelian Customer</h3>
                 <p class="fg-muted small mb-3">Tanggapi konfirmasi ketersediaan obat dari customer.</p>
             </div>
             @if ($isApproved)

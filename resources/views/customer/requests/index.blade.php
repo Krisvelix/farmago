@@ -1,17 +1,17 @@
 @extends('customer.layouts.app')
 
-@section('title', 'Riwayat Konfirmasi')
+@section('title', 'Riwayat Pembelian')
 
 @section('content')
     <div class="fg-page-head">
-        <h1>Riwayat konfirmasi</h1>
-        <p>Pantau jawaban apotek atas permintaan stok yang kamu kirim.</p>
+        <h1>Riwayat pembelian</h1>
+        <p>Pantau riwayat pembelian dan jawaban apotek atas permintaan stok yang kamu kirim.</p>
     </div>
 
     @if (count($requests) === 0)
         <div class="fg-card fg-empty">
             <div class="ico"><i class="bi bi-chat-dots"></i></div>
-            <h3>Belum ada permintaan</h3>
+            <h3>Belum ada riwayat pembelian</h3>
             <p>Buka detail obat lalu tekan &ldquo;Minta konfirmasi&rdquo; untuk menanyakan stok ke apotek.</p>
             <a href="{{ route('customer.medicines') }}" class="fg-btn"><i class="bi bi-search"></i> Cari obat</a>
         </div>

@@ -46,7 +46,7 @@
         <a href="{{ route('customer.requests') }}" class="fg-stat">
             <div class="ico"><i class="bi bi-chat-dots"></i></div>
             <div class="num">{{ count($recentRequests) }}</div>
-            <div class="lbl">Permintaan terbaru</div>
+            <div class="lbl">Pembelian terbaru</div>
         </a>
     </div>
 
@@ -63,14 +63,14 @@
 
     {{-- Permintaan terbaru --}}
     <div class="fg-section-head">
-        <h2 class="fg-section-title">Permintaan konfirmasi terbaru</h2>
-        <a href="{{ route('customer.requests') }}">Lihat riwayat</a>
+        <h2 class="fg-section-title">Riwayat pembelian terbaru</h2>
+        <a href="{{ route('customer.requests') }}">Lihat riwayat pembelian</a>
     </div>
 
     @if (count($recentRequests) === 0)
         <div class="fg-card fg-empty">
             <div class="ico"><i class="bi bi-chat-dots"></i></div>
-            <h3>Belum ada permintaan</h3>
+            <h3>Belum ada riwayat pembelian</h3>
             <p>Saat kamu minta apotek mengonfirmasi stok, statusnya muncul di sini.</p>
         </div>
     @else

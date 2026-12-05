@@ -21,7 +21,7 @@
         ['route' => 'customer.medicines',  'match' => 'customer.medicines*', 'label' => 'Cari Obat', 'short' => 'Cari Obat','icon' => 'bi-search'],
         ['route' => 'customer.cart',       'match' => 'customer.cart',      'label' => 'Keranjang', 'short' => 'Keranjang','icon' => 'bi-cart3'],
         ['route' => 'customer.pharmacies', 'match' => 'customer.pharmacies', 'label' => 'Apotek',    'short' => 'Apotek',   'icon' => 'bi-shop'],
-        ['route' => 'customer.requests',   'match' => 'customer.requests',  'label' => 'Riwayat',   'short' => 'Riwayat',  'icon' => 'bi-clock-history'],
+        ['route' => 'customer.requests',   'match' => 'customer.requests',  'label' => 'Riwayat Pembelian',   'short' => 'Riwayat Pembelian',  'icon' => 'bi-clock-history'],
     ];
         $userName = Auth::user()->name;
         $initial = mb_strtoupper(mb_substr($userName, 0, 1));
