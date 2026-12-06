@@ -29,53 +29,7 @@
         @php
             $savedVoucher = session('checkout_voucher');
             $selectedVoucherId = (int) ($savedVoucher['voucher_id'] ?? 0);
-
-            $selectedVoucher = $claimedVouchers->firstWhere(
-                'id',
-                $selectedVoucherId
-            );
-
-            $cartPharmacyIds = collect($cart)
-                ->pluck('pharmacy_id')
-                ->map(fn ($id) => (int) $id)
-                ->unique();
-
-            $savedVoucherDiscount = 0;
-
-            if (
-                $selectedVoucher &&
-                $cartPharmacyIds->count() === 1 &&
-                $cartPharmacyIds->contains((int) $selectedVoucher->pharmacy_id)
-            ) {
-                $voucherSubtotal = collect($cart)
-                    ->filter(fn ($item) =>
-                        (int) $item['pharmacy_id'] === (int) $selectedVoucher->pharmacy_id
-                    )
-                    ->sum(fn ($item) =>
-                        (int) $item['unit_price'] * (int) $item['quantity']
-                    );
-
-                if ($voucherSubtotal >= $selectedVoucher->minimum_purchase) {
-                    if ($selectedVoucher->type === 'percentage') {
-                        $savedVoucherDiscount = (int) floor(
-                            $voucherSubtotal * $selectedVoucher->value / 100
-                        );
-                    } else {
-                        $savedVoucherDiscount = min(
-                            $selectedVoucher->value,
-                            $voucherSubtotal
-                        );
-                    }
-
-                    if ($selectedVoucher->maximum_discount !== null) {
-                        $savedVoucherDiscount = min(
-                            $savedVoucherDiscount,
-                            $selectedVoucher->maximum_discount
-                        );
-                    }
-                }
-            }
-
+            $cartPharmacyIds = collect($cart)->pluck('pharmacy_id')->map(fn ($id) => (int) $id)->unique();
             $cartTotal = max(0, $subtotal - $savedVoucherDiscount);
         @endphp
 
@@ -246,7 +200,7 @@
 
             @if (!$samePharmacy)
                 <div class="small text-danger mt-2">
-                    Voucher hanya berlaku untuk belanja dari apotek penerbit.
+                    Khusus {{ $voucher->pharmacy->pharmacy_name ?? 'apotek penerbit' }}. Voucher hanya berlaku untuk obat dari apotek penerbit.
                 </div>
             @elseif (!$minimumMet)
                 <div class="small text-danger mt-2">
@@ -262,11 +216,14 @@
 </div>
                     <hr>
 
-                    @if ($savedVoucher && $savedVoucherDiscount > 0)
+                    @if ($savedVoucher && $selectedVoucher)
                         <div class="d-flex justify-content-between mb-3 text-success">
                             <span>Diskon voucher</span>
-                            <span>-Rp{{ number_format($savedVoucherDiscount, 0, ',', '.') }}</span>
+                            <span>{{ $savedVoucherDiscount > 0 ? '-Rp' . number_format($savedVoucherDiscount, 0, ',', '.') : 'Rp0' }}</span>
                         </div>
+                        @if ($savedVoucherDiscount === 0)
+                            <div class="small text-muted mb-3">Diskon belum dapat diterapkan: minimum belanja belum terpenuhi atau subtotal apotek penerbit bernilai Rp0.</div>
+                        @endif
                     @endif
 
                     <div class="d-flex justify-content-between mb-3">

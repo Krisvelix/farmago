@@ -25,22 +25,26 @@
                         <label class="form-label fw-semibold">Nama penerima <span class="text-danger">*</span></label>
                         <input type="text" name="recipient_name" class="form-control"
                                value="{{ old('recipient_name', auth()->user()->name) }}" maxlength="255" required>
+                        @error('recipient_name')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Nomor telepon <span class="text-danger">*</span></label>
                         <input type="text" name="recipient_phone" class="form-control"
                                value="{{ old('recipient_phone') }}" maxlength="30" required>
+                        @error('recipient_phone')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Alamat lengkap <span class="text-danger">*</span></label>
                         <textarea name="shipping_address" class="form-control" rows="4" maxlength="2000" required>{{ old('shipping_address') }}</textarea>
+                        @error('shipping_address')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                     </div>
 
                     <div>
                         <label class="form-label fw-semibold">Catatan untuk apotek</label>
                         <textarea name="note" class="form-control" rows="3" maxlength="1000">{{ old('note') }}</textarea>
+                        @error('note')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                     </div>
                 </div>
 
@@ -110,7 +114,9 @@
                         Metode pembayaran: <strong>COD</strong>
                     </div>
 
-                    <button type="submit" class="btn btn-success w-100">
+                    <input type="hidden" name="checkout_token" value="{{ session('checkout_token') }}">
+                    @error('checkout')<div class="invalid-feedback d-block mb-2">{{ $message }}</div>@enderror
+                    <button type="submit" class="btn btn-success w-100" data-checkout-submit>
                         Buat Pesanan COD <i class="bi bi-check2-circle ms-1"></i>
                     </button>
                     <a href="{{ route('customer.cart') }}" class="btn btn-outline-secondary w-100 mt-2">Kembali ke Keranjang</a>
@@ -119,3 +125,13 @@
         </div>
     </form>
 @endsection
+
+@push('scripts')
+<script>
+document.querySelector('[data-checkout-submit]')?.closest('form')?.addEventListener('submit', function () {
+    const button = this.querySelector('[data-checkout-submit]');
+    button.disabled = true;
+    button.innerHTML = 'Memproses...';
+});
+</script>
+@endpush

@@ -7,6 +7,9 @@ use App\Models\Medicine;
 use App\Models\Pharmacy;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use App\Models\Payment;
+use App\Models\Voucher;
 
 class PharmacyController extends Controller
 {
@@ -188,13 +191,96 @@ class PharmacyController extends Controller
                 ->with('warning', 'Riwayat pembelian hanya dapat diakses setelah apotek diverifikasi.');
         }
 
+        $status = $request->query('status', 'all');
         $transactions = Transaction::where('pharmacy_id', $pharmacy->id)
             ->with(['customer', 'items', 'payment'])
+            ->when(in_array($status, ['menunggu_konfirmasi', 'diproses', 'siap_diambil', 'selesai', 'dibatalkan']), fn ($query) => $query->where('order_status', $status))
             ->latest()
             ->paginate(10)
             ->withQueryString();
 
-        return view('pharmacy.purchases.index', compact('pharmacy', 'transactions'));
+        return view('pharmacy.purchases.index', compact('pharmacy', 'transactions', 'status'));
+    }
+
+    public function purchaseShow(Transaction $transaction)
+    {
+        $pharmacy = $this->ownedApprovedPharmacy($transaction);
+        $transaction->load(['customer', 'items', 'payment', 'checkout.voucher']);
+        return view('pharmacy.purchases.show', compact('pharmacy', 'transaction'));
+    }
+
+    public function updatePurchaseStatus(Request $request, Transaction $transaction)
+    {
+        $this->ownedApprovedPharmacy($transaction);
+        $validated = $request->validate(['order_status' => ['required', 'in:diproses,siap_diambil,selesai']]);
+
+        DB::transaction(function () use ($transaction, $validated) {
+            $locked = Transaction::with('payment')->lockForUpdate()->findOrFail($transaction->id);
+            $next = $validated['order_status'];
+            $allowed = [
+                'menunggu_konfirmasi' => 'diproses',
+                'diproses' => 'siap_diambil',
+                'siap_diambil' => 'selesai',
+            ];
+            if (($allowed[$locked->order_status] ?? null) !== $next) {
+                abort(422, 'Transisi status pesanan tidak valid.');
+            }
+
+            $locked->update(['order_status' => $next]);
+            if ($next === 'selesai') {
+                $locked->update(['payment_status' => 'lunas', 'paid_at' => now()]);
+                $locked->payment?->update(['status' => 'lunas', 'paid_at' => now()]);
+            }
+        });
+
+        return back()->with('success', 'Status pesanan berhasil diperbarui.');
+    }
+
+    public function cancelPurchase(Request $request, Transaction $transaction)
+    {
+        $this->ownedApprovedPharmacy($transaction);
+        $validated = $request->validate(['cancellation_reason' => ['required', 'string', 'max:1000']]);
+
+        DB::transaction(function () use ($transaction, $validated) {
+            $locked = Transaction::with(['items', 'checkout'])->lockForUpdate()->findOrFail($transaction->id);
+            if (!in_array($locked->order_status, ['menunggu_konfirmasi', 'diproses', 'siap_diambil'], true)) {
+                abort(422, 'Pesanan ini tidak dapat dibatalkan.');
+            }
+            if ($locked->stock_restored_at) {
+                abort(422, 'Pesanan ini sudah dibatalkan.');
+            }
+
+            foreach ($locked->items as $item) {
+                $medicine = $item->medicine()->lockForUpdate()->first();
+                if ($medicine) {
+                    $medicine->increment('stock', $item->quantity);
+                    if ($medicine->stock > 0) {
+                        $medicine->update(['is_available' => true]);
+                    }
+                }
+            }
+            $locked->update([
+                'order_status' => 'dibatalkan',
+                'cancelled_at' => now(),
+                'cancelled_by' => 'pharmacy',
+                'cancellation_reason' => $validated['cancellation_reason'],
+                'stock_restored_at' => now(),
+            ]);
+            if ($locked->checkout?->voucher_id) {
+                Voucher::whereKey($locked->checkout->voucher_id)->where('used_quota', '>', 0)->decrement('used_quota');
+            }
+        });
+
+        return back()->with('success', 'Pesanan berhasil dibatalkan dan stok dikembalikan.');
+    }
+
+    private function ownedApprovedPharmacy(Transaction $transaction): Pharmacy
+    {
+        $pharmacy = auth()->user()->pharmacy;
+        if (!$pharmacy || $pharmacy->verification_status !== 'approved' || $transaction->pharmacy_id !== $pharmacy->id) {
+            abort(403);
+        }
+        return $pharmacy;
     }
 
     public function requests(Request $request)

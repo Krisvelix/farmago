@@ -34,6 +34,28 @@ class PharmacyMedicineSeeder extends Seeder
             ]
         );
 
+        $secondPharmacyUser = User::updateOrCreate(
+            ['email' => 'apotek2@farmago.com'],
+            [
+                'name' => 'Apotek Jaya Sehat',
+                'password' => 'password',
+                'role' => 'pharmacy',
+                'is_active' => true,
+            ]
+        );
+
+        Pharmacy::updateOrCreate(
+            ['user_id' => $secondPharmacyUser->id],
+            [
+                'pharmacy_name' => 'Apotek Jaya Sehat',
+                'owner_name' => 'apt. Siti Rahma, S.Farm',
+                'phone' => '081234567891',
+                'address' => 'Jl. Diponegoro No. 25, Bandar Lampung',
+                'verification_status' => 'approved',
+                'rejection_reason' => null,
+            ]
+        );
+
         $customerUser = User::updateOrCreate(
             ['email' => 'customer@farmago.com'],
             [

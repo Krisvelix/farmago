@@ -12,9 +12,7 @@ use App\Http\Controllers\Pharmacy\VoucherController;
 use App\Http\Controllers\Customer\CheckoutController;
 
 Route::get('/', function () {
-    return auth()->check()
-        ? redirect('/dashboard')
-        : redirect()->route('login');
+    return view('welcome');
 });
 
 Route::middleware('guest')->group(function () {
@@ -79,6 +77,9 @@ Route::middleware(['auth', 'active', 'role:pharmacy'])
         Route::put('/stock-price/{medicine}', [PharmacyController::class, 'updateStock'])->name('stock.update');
 
         Route::get('/purchases', [PharmacyController::class, 'purchases'])->name('purchases');
+        Route::get('/purchases/{transaction}', [PharmacyController::class, 'purchaseShow'])->name('purchases.show');
+        Route::patch('/purchases/{transaction}/status', [PharmacyController::class, 'updatePurchaseStatus'])->name('purchases.status');
+        Route::post('/purchases/{transaction}/cancel', [PharmacyController::class, 'cancelPurchase'])->name('purchases.cancel');
 
         Route::get('/requests', [PharmacyController::class, 'requests'])->name('requests');
         Route::post('/requests/{confirmationRequest}/respond', [PharmacyController::class, 'respondRequest'])->name('requests.respond');
@@ -106,4 +107,5 @@ Route::middleware(['auth', 'active', 'role:customer'])
         Route::delete('/cart/voucher', [CheckoutController::class, 'removeVoucher'])->name('cart.voucher.remove');
         Route::get('/checkout', [CheckoutController::class, 'create'])->name('checkout');
         Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+        Route::post('/transactions/{transaction}/cancel', [CustomerController::class, 'cancelTransaction'])->name('transactions.cancel');
     });

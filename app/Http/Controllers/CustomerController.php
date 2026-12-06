@@ -8,9 +8,15 @@ use App\Models\Pharmacy;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 use App\Models\Voucher;
+use App\Services\DiscountService;
+use Illuminate\Support\Facades\DB;
 
 class CustomerController extends Controller
 {
+    public function __construct(private DiscountService $discounts)
+    {
+    }
+
     public function claimVoucher(Voucher $voucher)
     {
         if (
@@ -144,7 +150,12 @@ class CustomerController extends Controller
             ->latest()
             ->get();
 
-        return view('customer.requests.index', compact('transactions'));
+        $requests = ConfirmationRequest::where('customer_id', auth()->id())
+            ->with(['medicine', 'pharmacy'])
+            ->latest()
+            ->get();
+
+        return view('customer.requests.index', compact('transactions', 'requests'));
     }
 
     /**
@@ -188,6 +199,14 @@ class CustomerController extends Controller
         $cart = session()->get('cart', []);
         $key = (string) $medicine->id;
 
+        $selectedVoucherId = session('checkout_voucher.voucher_id');
+        if ($selectedVoucherId) {
+            $voucher = Voucher::with('pharmacy')->find($selectedVoucherId);
+            if ($voucher && (int) $voucher->pharmacy_id !== (int) $medicine->pharmacy_id) {
+                return back()->with('error', "Voucher {$voucher->code} hanya berlaku untuk obat dari {$voucher->pharmacy->pharmacy_name}. Hapus obat dari apotek lain atau lepas voucher.");
+            }
+        }
+
         $currentQuantity = (int) ($cart[$key]['quantity'] ?? 0);
         $newQuantity = $currentQuantity + (int) $validated['quantity'];
 
@@ -224,6 +243,20 @@ class CustomerController extends Controller
     {
         $cart = session()->get('cart', []);
 
+        foreach ($cart as $key => &$item) {
+            $medicine = Medicine::with('pharmacy')->find($item['medicine_id'] ?? $key);
+            if ($medicine) {
+                $item['medicine_name'] = $medicine->name;
+                $item['pharmacy_id'] = $medicine->pharmacy_id;
+                $item['pharmacy_name'] = $medicine->pharmacy?->pharmacy_name ?? $item['pharmacy_name'];
+                $item['unit'] = $medicine->unit;
+                $item['unit_price'] = (int) $medicine->price;
+                $item['stock'] = (int) $medicine->stock;
+            }
+        }
+        unset($item);
+        session()->put('cart', $cart);
+
         $subtotal = collect($cart)->sum(function ($item) {
             return (int) $item['unit_price'] * (int) $item['quantity'];
         });
@@ -241,11 +274,67 @@ class CustomerController extends Controller
             ->whereColumn('used_quota', '<', 'quota')
             ->get();
 
+        $selectedVoucher = $claimedVouchers->firstWhere('id', (int) session('checkout_voucher.voucher_id'));
+        $savedVoucherDiscount = 0;
+        if ($selectedVoucher) {
+            $voucherSubtotal = collect($cart)->filter(fn ($item) => (int) $item['pharmacy_id'] === (int) $selectedVoucher->pharmacy_id)->sum(fn ($item) => $item['unit_price'] * $item['quantity']);
+            $savedVoucherDiscount = $this->discounts->calculate($selectedVoucher, (int) $voucherSubtotal);
+        }
+
         return view('customer.cart.index', [
             'cart' => $cart,
             'subtotal' => $subtotal,
             'claimedVouchers' => $claimedVouchers,
+            'selectedVoucher' => $selectedVoucher,
+            'savedVoucherDiscount' => $savedVoucherDiscount,
         ]);
+    }
+
+    public function cancelTransaction(Request $request, Transaction $transaction)
+    {
+        if ($transaction->customer_id !== auth()->id()) {
+            abort(403);
+        }
+
+        $request->validate(['cancellation_reason' => ['required', 'string', 'max:1000']]);
+
+        DB::transaction(function () use ($transaction, $request) {
+            $locked = Transaction::with('items')->lockForUpdate()->findOrFail($transaction->id);
+            if ($locked->customer_id !== auth()->id() || $locked->order_status !== 'menunggu_konfirmasi' || $locked->stock_restored_at) {
+                abort(422, 'Pesanan hanya dapat dibatalkan saat menunggu konfirmasi.');
+            }
+
+            $this->restoreCancelledTransaction($locked, 'customer', $request->cancellation_reason);
+        });
+
+        return back()->with('success', 'Pesanan berhasil dibatalkan.');
+    }
+
+    private function restoreCancelledTransaction(Transaction $transaction, string $cancelledBy, string $reason): void
+    {
+        foreach ($transaction->items as $item) {
+            $medicine = $item->medicine()->lockForUpdate()->first();
+            if ($medicine) {
+                $medicine->increment('stock', $item->quantity);
+                if ($medicine->stock > 0) {
+                    $medicine->update(['is_available' => true]);
+                }
+            }
+        }
+
+        $transaction->update([
+            'order_status' => 'dibatalkan',
+            'cancelled_at' => now(),
+            'cancelled_by' => $cancelledBy,
+            'cancellation_reason' => $reason,
+            'stock_restored_at' => now(),
+        ]);
+
+        if ($transaction->checkout?->voucher_id) {
+            Voucher::whereKey($transaction->checkout->voucher_id)
+                ->where('used_quota', '>', 0)
+                ->decrement('used_quota');
+        }
     }
 
     /**

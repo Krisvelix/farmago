@@ -22,7 +22,7 @@ class PharmacyMedicineTest extends TestCase
         $pharmacyUser = User::factory()->create(['role' => 'pharmacy']);
         $response = $this->actingAs($pharmacyUser)->get('/pharmacy/dashboard');
         $response->assertStatus(200);
-        $response->assertSee('Dashboard Apotek');
+        $response->assertSee('Panel Pengelola Apotek');
     }
 
     public function test_pharmacy_can_submit_registration(): void

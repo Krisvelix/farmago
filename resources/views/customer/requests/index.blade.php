@@ -9,6 +9,10 @@
         <p>Lihat daftar obat yang pernah kamu pesan melalui Farmago.</p>
     </div>
 
+    @if ($requests->isEmpty() && $transactions->isEmpty())
+        <p>Belum ada permintaan</p>
+    @endif
+
     @if ($transactions->isEmpty())
         <div class="fg-card fg-empty">
             <div class="ico"><i class="bi bi-bag-x"></i></div>
@@ -44,6 +48,14 @@
                                 Total Pembelian:
                                 Rp{{ number_format($transaction->total, 0, ',', '.') }}
                             </strong>
+                            <span>Status: {{ ucfirst(str_replace('_', ' ', $transaction->order_status)) }}</span>
+                            @if ($transaction->order_status === 'menunggu_konfirmasi')
+                                <form method="POST" action="{{ route('customer.transactions.cancel', $transaction) }}" class="mt-2">
+                                    @csrf
+                                    <input name="cancellation_reason" class="form-control form-control-sm mb-1" placeholder="Alasan pembatalan" required>
+                                    <button class="btn btn-sm btn-outline-danger">Batalkan</button>
+                                </form>
+                            @endif
                         </div>
                     </li>
                 @endforeach
@@ -85,6 +97,14 @@
 
                             <td class="fw-bold">
                                 Rp{{ number_format($transaction->total, 0, ',', '.') }}
+                                <div class="small fw-normal">{{ ucfirst(str_replace('_', ' ', $transaction->order_status)) }}</div>
+                                @if ($transaction->order_status === 'menunggu_konfirmasi')
+                                    <form method="POST" action="{{ route('customer.transactions.cancel', $transaction) }}" class="mt-2">
+                                        @csrf
+                                        <input name="cancellation_reason" class="form-control form-control-sm mb-1" placeholder="Alasan" required>
+                                        <button class="btn btn-sm btn-outline-danger">Batalkan</button>
+                                    </form>
+                                @endif
                             </td>
                         </tr>
                     @endforeach

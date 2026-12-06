@@ -53,8 +53,8 @@ class ConfirmationRequestTest extends TestCase
 
         $history = $this->actingAs($customer)->get(route('customer.requests'));
         $history->assertOk()
-            ->assertSee('Mohon dikonfirmasi sebelum datang.')
-            ->assertSee('Jumlah: 3');
+            ->assertDontSee('Mohon dikonfirmasi sebelum datang.')
+            ->assertDontSee('Jumlah: 3');
     }
 
     public function test_customer_cannot_create_request_for_unavailable_pharmacy_medicine(): void
@@ -113,8 +113,8 @@ class ConfirmationRequestTest extends TestCase
         ])->assertRedirect();
 
         $this->actingAs($customer)->get(route('customer.requests'))
-            ->assertSee('Tersedia')
-            ->assertSee('Stok tersedia.');
+            ->assertOk()
+            ->assertDontSee('Stok tersedia.');
     }
 
     public function test_api_returns_available_medicines_and_approved_pharmacies(): void

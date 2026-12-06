@@ -10,11 +10,17 @@ use App\Models\Transaction;
 use App\Models\Voucher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use App\Services\DiscountService;
 
 class CheckoutController extends Controller
 {
+    public function __construct(private DiscountService $discounts)
+    {
+    }
+
     public function applyVoucher(Request $request)
     {
         $validated = $request->validate([
@@ -27,6 +33,8 @@ class CheckoutController extends Controller
             return redirect()->route('customer.cart')
                 ->with('error', 'Keranjang masih kosong.');
         }
+
+        $cart = $this->refreshCartPrices($cart);
 
         $claimedVoucherIds = array_map(
             'intval',
@@ -59,9 +67,10 @@ class CheckoutController extends Controller
             $cartPharmacyIds->count() !== 1 ||
             !$cartPharmacyIds->contains((int) $voucher->pharmacy_id)
         ) {
+            // Voucher hanya boleh dipakai untuk item dari apotek penerbit.
             return back()->with(
                 'error',
-                'Voucher hanya dapat digunakan jika semua obat berasal dari apotek penerbit voucher.'
+                "Voucher {$voucher->code} hanya berlaku untuk obat dari {$voucher->pharmacy->pharmacy_name}. Hapus obat dari apotek lain atau lepas voucher."
             );
         }
 
@@ -92,6 +101,7 @@ class CheckoutController extends Controller
         session()->put('checkout_voucher', [
             'voucher_id' => $voucher->id,
         ]);
+        session()->put('checkout_token', session('checkout_token', (string) Str::uuid()));
 
         return redirect()->route('customer.cart')
             ->with('success', 'Voucher berhasil dipilih dan siap digunakan.');
@@ -114,11 +124,10 @@ class CheckoutController extends Controller
                 ->with('error', 'Keranjang masih kosong.');
         }
 
-        $subtotal = collect($cart)->sum(
-            fn ($item) =>
-                (int) ($item['unit_price'] ?? 0) *
-                (int) ($item['quantity'] ?? 0)
-        );
+        $cart = $this->refreshCartPrices($cart);
+        $subtotal = collect($cart)->sum(fn ($item) => $item['unit_price'] * $item['quantity']);
+
+        session()->put('checkout_token', session('checkout_token', (string) Str::uuid()));
 
         $appliedVoucher = null;
         $discount = 0;
@@ -161,11 +170,11 @@ class CheckoutController extends Controller
                 $pharmacyIds->count() !== 1 ||
                 !$pharmacyIds->contains((int) $voucher->pharmacy_id)
             ) {
-                return redirect()->route('customer.cart')
-                    ->with(
-                        'error',
-                        'Voucher hanya berlaku untuk belanja dari satu apotek penerbit.'
-                    );
+                    return redirect()->route('customer.cart')
+                        ->with(
+                            'error',
+                            "Voucher {$voucher->code} hanya berlaku untuk obat dari {$voucher->pharmacy->pharmacy_name}. Hapus obat dari apotek lain atau lepas voucher."
+                        );
             }
 
             $voucherSubtotal = collect($cart)
@@ -186,7 +195,7 @@ class CheckoutController extends Controller
                     );
             }
 
-            $discount = $this->calculateDiscount(
+            $discount = $this->discounts->calculate(
                 $voucher,
                 (int) $voucherSubtotal
             );
@@ -216,6 +225,7 @@ class CheckoutController extends Controller
             'recipient_phone' => ['required', 'string', 'max:30'],
             'shipping_address' => ['required', 'string', 'max:2000'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'checkout_token' => ['required', 'string', 'max:100'],
         ]);
 
         $cart = session('cart', []);
@@ -223,6 +233,21 @@ class CheckoutController extends Controller
         if (empty($cart)) {
             return redirect()->route('customer.cart')
                 ->with('error', 'Keranjang masih kosong.');
+        }
+
+        $lock = Cache::lock('checkout:customer:' . auth()->id(), 30);
+        if (!$lock->get()) {
+            return back()->withErrors(['checkout' => 'Checkout sedang diproses. Silakan tunggu.'])->withInput();
+        }
+
+        try {
+        if (!session()->has('checkout_token')) {
+            session()->put('checkout_token', $validated['checkout_token']);
+        }
+
+        $tokenKey = 'checkout-token-used:' . auth()->id() . ':' . hash('sha256', $validated['checkout_token']);
+        if (!hash_equals((string) session('checkout_token'), $validated['checkout_token']) || Cache::has($tokenKey)) {
+            return back()->withErrors(['checkout' => 'Checkout ini sudah tidak berlaku. Silakan buka halaman checkout lagi.'])->withInput();
         }
 
         $checkout = DB::transaction(function () use ($validated, $cart) {
@@ -302,8 +327,9 @@ class CheckoutController extends Controller
                     $groups->count() !== 1 ||
                     !$groups->has($voucher->pharmacy_id)
                 ) {
+                    // Validasi memakai pharmacy_id item database yang sudah dikunci.
                     throw ValidationException::withMessages([
-                        'voucher' => 'Voucher hanya dapat digunakan jika semua item berasal dari apotek penerbit voucher.',
+                        'voucher' => "Voucher {$voucher->code} hanya berlaku untuk obat dari {$voucher->pharmacy->pharmacy_name}. Hapus obat dari apotek lain atau lepas voucher.",
                     ]);
                 }
 
@@ -318,7 +344,7 @@ class CheckoutController extends Controller
                     ]);
                 }
 
-                $discountTotal = $this->calculateDiscount(
+                $discountTotal = $this->discounts->calculate(
                     $voucher,
                     (int) $voucherSubtotal
                 );
@@ -358,7 +384,7 @@ class CheckoutController extends Controller
                     'order_code' => $this->uniqueCode('ORD'),
                     'subtotal' => $groupSubtotal,
                     'discount_amount' => $groupDiscount,
-                    'total' => $groupSubtotal - $groupDiscount,
+                    'total' => max(0, $groupSubtotal - $groupDiscount),
                     'order_status' => 'menunggu_konfirmasi',
                     'payment_status' => 'belum_dibayar',
                 ]);
@@ -394,10 +420,16 @@ class CheckoutController extends Controller
 
             return $checkout;
         });
+        } finally {
+            $lock->release();
+        }
+
+        Cache::put($tokenKey, true, now()->addDay());
 
         session()->forget([
             'cart',
             'checkout_voucher',
+            'checkout_token',
         ]);
 
         return redirect()->route('customer.cart')
@@ -407,21 +439,10 @@ class CheckoutController extends Controller
             );
     }
 
-    private function calculateDiscount(Voucher $voucher, int $subtotal): int
-    {
-        $discount = $voucher->type === 'percentage'
-            ? (int) floor($subtotal * $voucher->value / 100)
-            : min($voucher->value, $subtotal);
-
-        return $voucher->maximum_discount === null
-            ? $discount
-            : min($discount, $voucher->maximum_discount);
-    }
-
     private function uniqueCode(string $prefix): string
     {
         do {
-            $code = $prefix . '-' . strtoupper(Str::random(10));
+            $code = $prefix . '-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(12));
         } while (
             ($prefix === 'CHK' &&
                 Checkout::where('checkout_code', $code)->exists()) ||
@@ -431,4 +452,27 @@ class CheckoutController extends Controller
 
         return $code;
     }
+
+    private function refreshCartPrices(array $cart): array
+    {
+        foreach ($cart as $key => &$item) {
+            $medicine = Medicine::with('pharmacy')->find($item['medicine_id'] ?? $key);
+            if (!$medicine) {
+                continue;
+            }
+
+            $item['medicine_name'] = $medicine->name;
+            $item['pharmacy_id'] = $medicine->pharmacy_id;
+            $item['pharmacy_name'] = $medicine->pharmacy?->pharmacy_name ?? $item['pharmacy_name'];
+            $item['unit'] = $medicine->unit;
+            $item['unit_price'] = (int) $medicine->price;
+            $item['stock'] = (int) $medicine->stock;
+        }
+        unset($item);
+
+        session()->put('cart', $cart);
+
+        return $cart;
+    }
+
 }

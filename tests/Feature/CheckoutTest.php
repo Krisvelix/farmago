@@ -8,6 +8,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Voucher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CheckoutTest extends TestCase
@@ -47,15 +48,14 @@ class CheckoutTest extends TestCase
             ->withSession(['cart' => [
                 (string) $medicineOne->id => $this->cartItem($medicineOne, $pharmacyOne),
                 (string) $medicineTwo->id => $this->cartItem($medicineTwo, $pharmacyTwo),
-            ]])
+            ], 'checkout_voucher' => ['voucher_id' => $voucher->id], 'claimed_vouchers' => [$voucher->id]])
             ->from(route('customer.checkout'))
             ->post(route('customer.checkout.store'), $this->checkoutData([
-                'voucher_code' => $voucher->code,
-                'use_voucher' => '1',
+                'checkout_voucher' => ['voucher_id' => $voucher->id],
             ]));
 
         $response->assertRedirect(route('customer.checkout'))
-            ->assertSessionHasErrors('voucher_code');
+            ->assertSessionHasErrors('voucher');
         $this->assertDatabaseCount('transactions', 0);
         $this->assertSame(10, $medicineOne->fresh()->stock);
         $this->assertSame(10, $medicineTwo->fresh()->stock);
@@ -68,15 +68,14 @@ class CheckoutTest extends TestCase
         $voucher = $this->voucher($pharmacy, 'HABIS', ['used_quota' => 1, 'quota' => 1]);
 
         $response = $this->actingAs($customer)
-            ->withSession(['cart' => [(string) $medicine->id => $this->cartItem($medicine, $pharmacy)]])
+            ->withSession(['cart' => [(string) $medicine->id => $this->cartItem($medicine, $pharmacy)], 'checkout_voucher' => ['voucher_id' => $voucher->id], 'claimed_vouchers' => [$voucher->id]])
             ->from(route('customer.checkout'))
             ->post(route('customer.checkout.store'), $this->checkoutData([
-                'voucher_code' => $voucher->code,
-                'use_voucher' => '1',
+                'checkout_voucher' => ['voucher_id' => $voucher->id],
             ]));
 
         $response->assertRedirect(route('customer.checkout'))
-            ->assertSessionHasErrors('voucher_code');
+            ->assertSessionHasErrors('voucher');
         $this->assertDatabaseCount('transactions', 0);
     }
 
@@ -118,16 +117,15 @@ class CheckoutTest extends TestCase
         $voucher = $this->voucher($pharmacy, 'SIMPAN10', ['quota' => 2]);
 
         $response = $this->actingAs($customer)
-            ->withSession(['cart' => [(string) $medicine->id => $this->cartItem($medicine, $pharmacy)]])
+            ->withSession(['cart' => [(string) $medicine->id => $this->cartItem($medicine, $pharmacy)], 'claimed_vouchers' => [$voucher->id]])
             ->post(route('customer.cart.voucher.apply'), [
-                'voucher_code' => 'simpan10',
+                'voucher_id' => $voucher->id,
             ]);
 
         $response->assertRedirect(route('customer.cart'))
-            ->assertSessionHas('success', 'Voucher valid dan disimpan. Voucher belum digunakan.');
+            ->assertSessionHas('success', 'Voucher berhasil dipilih dan siap digunakan.');
         $this->assertSame(0, $voucher->fresh()->used_quota);
-        $this->assertSame('SIMPAN10', session('checkout_voucher.code'));
-        $this->assertFalse((bool) session('checkout_voucher.use'));
+        $this->assertSame($voucher->id, session('checkout_voucher.voucher_id'));
     }
 
     public function test_invalid_voucher_shows_error_without_consuming_quota(): void
@@ -137,12 +135,12 @@ class CheckoutTest extends TestCase
         $voucher = $this->voucher($pharmacy, 'VALID', ['quota' => 2]);
 
         $response = $this->actingAs($customer)
-            ->withSession(['cart' => [(string) $medicine->id => $this->cartItem($medicine, $pharmacy)]])
+            ->withSession(['cart' => [(string) $medicine->id => $this->cartItem($medicine, $pharmacy)], 'claimed_vouchers' => [$voucher->id]])
             ->from(route('customer.cart'))
-            ->post(route('customer.cart.voucher.apply'), ['voucher_code' => 'SALAH']);
+            ->post(route('customer.cart.voucher.apply'), ['voucher_id' => 999999]);
 
         $response->assertRedirect(route('customer.cart'))
-            ->assertSessionHasErrors('voucher_code');
+            ->assertSessionHasErrors('voucher_id');
         $this->assertSame(0, $voucher->fresh()->used_quota);
     }
 
@@ -153,10 +151,9 @@ class CheckoutTest extends TestCase
         $voucher = $this->voucher($pharmacy, 'PAKAI10', ['quota' => 2]);
 
         $this->actingAs($customer)
-            ->withSession(['cart' => [(string) $medicine->id => $this->cartItem($medicine, $pharmacy)]])
+            ->withSession(['cart' => [(string) $medicine->id => $this->cartItem($medicine, $pharmacy)], 'claimed_vouchers' => [$voucher->id]])
             ->post(route('customer.cart.voucher.apply'), [
-                'voucher_code' => 'PAKAI10',
-                'use_voucher' => '1',
+                'voucher_id' => $voucher->id,
             ])
             ->assertRedirect(route('customer.cart'));
 
@@ -164,8 +161,7 @@ class CheckoutTest extends TestCase
 
         $this->actingAs($customer)
             ->post(route('customer.checkout.store'), $this->checkoutData([
-                'voucher_code' => 'PAKAI10',
-                'use_voucher' => '1',
+            'checkout_token' => session('checkout_token'),
             ]))
             ->assertRedirect(route('customer.cart'));
 
@@ -234,6 +230,7 @@ class CheckoutTest extends TestCase
             'recipient_phone' => '08123456789',
             'shipping_address' => 'Jl. Farmago No. 1',
             'note' => 'Kirim sore hari',
+            'checkout_token' => session('checkout_token', (string) Str::uuid()),
         ], $overrides);
     }
 }
