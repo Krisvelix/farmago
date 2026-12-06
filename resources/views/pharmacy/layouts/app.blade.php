@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -17,12 +18,43 @@
 
     @php
         $nav = [
-            ['route' => 'pharmacy.dashboard',       'match' => 'pharmacy.dashboard',                    'label' => 'Dashboard',     'short' => 'Dashboard',  'icon' => 'bi-grid-1x2'],
-            ['route' => 'pharmacy.medicines.index', 'match' => ['pharmacy.medicines*', 'pharmacy.stock*'], 'label' => 'Data Obat',     'short' => 'Obat',       'icon' => 'bi-capsule'],
-            ['route' => 'pharmacy.requests',        'match' => 'pharmacy.requests*',                    'label' => 'Riwayat',        'short' => 'Riwayat',     'icon' => 'bi-chat-left-dots'],
-            ['route' => 'pharmacy.vouchers.index',  'match' => 'pharmacy.vouchers*',                    'label' => 'Voucher',       'short' => 'Voucher',    'icon' => 'bi-ticket-perforated'],
-            ['route' => 'pharmacy.profile',         'match' => 'pharmacy.profile*',                     'label' => 'Profil Apotek', 'short' => 'Profil',     'icon' => 'bi-shop'],
+            [
+                'route' => 'pharmacy.dashboard',
+                'match' => 'pharmacy.dashboard',
+                'label' => 'Dashboard',
+                'short' => 'Dashboard',
+                'icon' => 'bi-grid-1x2'
+            ],
+            [
+                'route' => 'pharmacy.medicines.index',
+                'match' => ['pharmacy.medicines*', 'pharmacy.stock*'],
+                'label' => 'Data Obat',
+                'short' => 'Obat',
+                'icon' => 'bi-capsule'
+            ],
+            [
+                'route' => 'pharmacy.purchases',
+                'match' => 'pharmacy.purchases*',
+                'label' => 'Riwayat',
+                'short' => 'Riwayat',
+                'icon' => 'bi-clock-history'
+            ],
+            [
+                'route' => 'pharmacy.vouchers.index',
+                'match' => 'pharmacy.vouchers*',
+                'label' => 'Voucher',
+                'short' => 'Voucher',
+                'icon' => 'bi-ticket-perforated'
+            ],
+            [
+                'route' => 'pharmacy.profile',
+                'match' => 'pharmacy.profile*',
+                'label' => 'Profil Apotek',
+                'short' => 'Profil',
+                'icon' => 'bi-shop'
+            ],
         ];
+
         $userName = Auth::user()->name;
         $initial = mb_strtoupper(mb_substr($userName, 0, 1));
         $pharmacy = Auth::user()->pharmacy;
@@ -40,7 +72,8 @@
                 <ul class="fg-nav">
                     @foreach ($nav as $n)
                         <li>
-                            <a href="{{ route($n['route']) }}" class="{{ request()->routeIs($n['match']) ? 'active' : '' }}">
+                            <a href="{{ route($n['route']) }}"
+                               class="{{ request()->routeIs($n['match']) ? 'active' : '' }}">
                                 <i class="bi {{ $n['icon'] }}"></i> {{ $n['label'] }}
                             </a>
                         </li>
@@ -53,23 +86,29 @@
                         <span class="d-none d-sm-inline">{{ \Illuminate\Support\Str::limit($userName, 18) }}</span>
                         <i class="bi bi-chevron-down small"></i>
                     </button>
+
                     <ul class="dropdown-menu dropdown-menu-end">
                         <li class="px-3 py-2">
                             <div class="fw-bold">{{ $userName }}</div>
                             <div class="small fg-muted">{{ Auth::user()->email }}</div>
+
                             @if ($pharmacy)
                                 <div class="small text-success mt-1 fw-semibold">
                                     <i class="bi bi-building me-1"></i>{{ $pharmacy->pharmacy_name }}
                                 </div>
                             @endif
                         </li>
+
                         <li><hr class="dropdown-divider"></li>
+
                         <li>
                             <a class="dropdown-item" href="{{ route('pharmacy.profile') }}">
                                 <i class="bi bi-gear me-2"></i>Pengaturan Profil
                             </a>
                         </li>
+
                         <li><hr class="dropdown-divider"></li>
+
                         <li>
                             <form action="{{ url('/logout') }}" method="POST" class="mb-0">
                                 @csrf
@@ -122,7 +161,8 @@
     {{-- Navigasi bawah untuk HP --}}
     <nav class="fg-bottomnav" aria-label="Menu utama">
         @foreach ($nav as $n)
-            <a href="{{ route($n['route']) }}" class="{{ request()->routeIs($n['match']) ? 'active' : '' }}">
+            <a href="{{ route($n['route']) }}"
+               class="{{ request()->routeIs($n['match']) ? 'active' : '' }}">
                 <i class="bi {{ $n['icon'] }}"></i>
                 {{ $n['short'] }}
             </a>

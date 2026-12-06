@@ -45,18 +45,37 @@
                 </div>
 
                 <div class="bg-white rounded-4 shadow-sm p-3 p-md-4">
-                    <h5 class="fw-bold mb-3"><i class="bi bi-ticket-perforated me-2"></i>Voucher</h5>
-                    <label class="form-label fw-semibold">Kode voucher (opsional)</label>
-                    <input type="text" name="voucher_code" class="form-control text-uppercase"
-                           value="{{ old('voucher_code', $appliedVoucher['code'] ?? '') }}" maxlength="50" placeholder="Contoh: SEHAT10">
-                    <div class="form-check mt-2">
-                        <input class="form-check-input" type="checkbox" name="use_voucher" id="checkout_use_voucher" value="1"
-                               {{ ($appliedVoucher['use'] ?? false) ? 'checked' : '' }}>
-                        <label class="form-check-label" for="checkout_use_voucher">Gunakan voucher ini</label>
-                    </div>
-                    <p class="text-muted small mt-2 mb-0">Voucher sudah divalidasi tanpa mengurangi kuota. Kuota hanya berkurang setelah pesanan berhasil dibuat.</p>
-                </div>
+    <h5 class="fw-bold mb-3">
+        <i class="bi bi-ticket-perforated me-2"></i>Voucher
+    </h5>
+
+    @if ($appliedVoucher)
+        <div class="border border-success rounded-3 p-3">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <i class="bi bi-check-circle-fill text-success"></i>
+                <span class="fw-semibold text-success">Voucher berhasil dipilih</span>
             </div>
+
+            <div class="fw-bold">
+                {{ $appliedVoucher['code'] }}
+            </div>
+
+            <p class="small text-muted mb-0">
+                Diskon Rp{{ number_format($discount, 0, ',', '.') }}
+                akan diterapkan pada pesanan ini.
+            </p>
+        </div>
+    @else
+        <p class="text-muted small mb-0">
+            Kamu tidak menggunakan voucher untuk pesanan ini.
+            Kamu masih bisa memilih voucher melalui halaman keranjang.
+        </p>
+    @endif
+
+    <p class="text-muted small mt-3 mb-0">
+        Kuota voucher hanya berkurang setelah pesanan berhasil dibuat.
+    </p>
+</div>
 
             <div class="col-lg-5">
                 <div class="bg-white rounded-4 shadow-sm p-3 p-md-4 position-sticky" style="top: 1rem;">

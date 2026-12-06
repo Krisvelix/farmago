@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ConfirmationRequest;
 use App\Models\Medicine;
 use App\Models\Pharmacy;
+use App\Models\Transaction;
 use Illuminate\Http\Request;
 
 class PharmacyController extends Controller
@@ -17,25 +18,50 @@ class PharmacyController extends Controller
             'total_medicines' => 0,
             'low_stock_count' => 0,
             'out_of_stock_count' => 0,
-            'pending_requests_count' => 0,
-            'total_requests_count' => 0,
+            'total_transactions_count' => 0,
         ];
 
         $recentMedicines = collect();
-        $recentRequests = collect();
+        $recentTransactions = collect();
 
         if ($pharmacy && $pharmacy->verification_status === 'approved') {
             $stats['total_medicines'] = $pharmacy->medicines()->count();
-            $stats['low_stock_count'] = $pharmacy->medicines()->where('stock', '<=', 10)->where('stock', '>', 0)->count();
-            $stats['out_of_stock_count'] = $pharmacy->medicines()->where('stock', '<=', 0)->count();
-            $stats['pending_requests_count'] = $pharmacy->confirmationRequests()->where('status', 'pending')->count();
-            $stats['total_requests_count'] = $pharmacy->confirmationRequests()->count();
 
-            $recentMedicines = $pharmacy->medicines()->latest()->take(5)->get();
-            $recentRequests = $pharmacy->confirmationRequests()->with(['customer', 'medicine'])->latest()->take(5)->get();
+            $stats['low_stock_count'] = $pharmacy->medicines()
+                ->where('stock', '<=', 10)
+                ->where('stock', '>', 0)
+                ->count();
+
+            $stats['out_of_stock_count'] = $pharmacy->medicines()
+                ->where('stock', '<=', 0)
+                ->count();
+
+            $stats['total_transactions_count'] = Transaction::where(
+                'pharmacy_id',
+                $pharmacy->id
+            )->count();
+
+            $recentMedicines = $pharmacy->medicines()
+                ->latest()
+                ->take(5)
+                ->get();
+
+            $recentTransactions = Transaction::where(
+                'pharmacy_id',
+                $pharmacy->id
+            )
+                ->with(['customer', 'items'])
+                ->latest()
+                ->take(5)
+                ->get();
         }
 
-        return view('pharmacy.index', compact('pharmacy', 'stats', 'recentMedicines', 'recentRequests'));
+        return view('pharmacy.index', compact(
+            'pharmacy',
+            'stats',
+            'recentMedicines',
+            'recentTransactions'
+        ));
     }
 
     public function create()
@@ -151,6 +177,24 @@ class PharmacyController extends Controller
         ]);
 
         return back()->with('success', "Stok dan harga obat '{$medicine->name}' berhasil diperbarui.");
+    }
+
+    public function purchases(Request $request)
+    {
+        $pharmacy = auth()->user()->pharmacy;
+
+        if (!$pharmacy || $pharmacy->verification_status !== 'approved') {
+            return redirect()->route('pharmacy.dashboard')
+                ->with('warning', 'Riwayat pembelian hanya dapat diakses setelah apotek diverifikasi.');
+        }
+
+        $transactions = Transaction::where('pharmacy_id', $pharmacy->id)
+            ->with(['customer', 'items', 'payment'])
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('pharmacy.purchases.index', compact('pharmacy', 'transactions'));
     }
 
     public function requests(Request $request)

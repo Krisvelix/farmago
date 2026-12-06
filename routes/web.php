@@ -73,16 +73,18 @@ Route::middleware(['auth', 'active', 'role:pharmacy'])
         Route::put('/profile', [PharmacyController::class, 'updateProfile'])->name('profile.update');
 
         Route::middleware('pharmacy.approved')->group(function () {
-            Route::resource('medicines', MedicineController::class);
+        Route::resource('medicines', MedicineController::class);
 
-            Route::get('/stock-price', [MedicineController::class, 'index'])->name('stock');
-            Route::put('/stock-price/{medicine}', [PharmacyController::class, 'updateStock'])->name('stock.update');
+        Route::get('/stock-price', [MedicineController::class, 'index'])->name('stock');
+        Route::put('/stock-price/{medicine}', [PharmacyController::class, 'updateStock'])->name('stock.update');
 
-            Route::get('/requests', [PharmacyController::class, 'requests'])->name('requests');
-            Route::post('/requests/{confirmationRequest}/respond', [PharmacyController::class, 'respondRequest'])->name('requests.respond');
+        Route::get('/purchases', [PharmacyController::class, 'purchases'])->name('purchases');
 
-            Route::resource('vouchers', VoucherController::class)->except(['show']);
-        });
+        Route::get('/requests', [PharmacyController::class, 'requests'])->name('requests');
+        Route::post('/requests/{confirmationRequest}/respond', [PharmacyController::class, 'respondRequest'])->name('requests.respond');
+
+        Route::resource('vouchers', VoucherController::class)->except(['show']);
+    });
     });
 
 Route::middleware(['auth', 'active', 'role:customer'])
@@ -92,6 +94,7 @@ Route::middleware(['auth', 'active', 'role:customer'])
         Route::get('/dashboard', [CustomerController::class, 'dashboard'])->name('dashboard');
         Route::get('/medicines', [CustomerController::class, 'medicines'])->name('medicines');
         Route::get('/medicines/{id}', [CustomerController::class, 'showMedicine'])->name('medicines.show');
+        Route::post('/vouchers/{voucher}/claim', [CustomerController::class, 'claimVoucher'])->name('vouchers.claim');
         Route::post('/medicines/{id}/request', [CustomerController::class, 'storeRequest'])->name('medicines.request');
         Route::get('/pharmacies', [CustomerController::class, 'pharmacies'])->name('pharmacies');
         Route::get('/requests', [CustomerController::class, 'requests'])->name('requests');

@@ -5,27 +5,70 @@ namespace App\Http\Controllers;
 use App\Models\ConfirmationRequest;
 use App\Models\Medicine;
 use App\Models\Pharmacy;
+use App\Models\Transaction;
 use Illuminate\Http\Request;
+use App\Models\Voucher;
 
 class CustomerController extends Controller
 {
+    public function claimVoucher(Voucher $voucher)
+    {
+        if (
+            !$voucher->is_active ||
+            now()->lt($voucher->starts_at) ||
+            now()->gt($voucher->expires_at) ||
+            $voucher->used_quota >= $voucher->quota ||
+            !$voucher->pharmacy ||
+            $voucher->pharmacy->verification_status !== 'approved'
+        ) {
+            return back()->with(
+                'error',
+                'Voucher sudah tidak tersedia atau tidak dapat diklaim.'
+            );
+        }
+
+        $claimedVouchers = session('claimed_vouchers', []);
+
+        if (in_array($voucher->id, $claimedVouchers)) {
+            return back()->with(
+                'success',
+                'Voucher ini sudah berhasil diklaim sebelumnya.'
+            );
+        }
+
+        $claimedVouchers[] = $voucher->id;
+
+        session()->put('claimed_vouchers', $claimedVouchers);
+
+        return back()->with(
+            'success',
+            'Voucher berhasil diklaim. Kamu bisa memilihnya di keranjang.'
+        );
+    }
     /**
      * Menampilkan dashboard customer.
      */
+    
     public function dashboard()
     {
         $data = $this->data();
 
         $medicines = collect($data['medicines'])->take(4);
-        $requests = collect($this->requestsData())->take(3);
+
+        $transactions = Transaction::where('customer_id', auth()->id())
+            ->with(['pharmacy', 'items'])
+            ->latest()
+            ->get();
 
         return view('customer.index', [
             'popular' => $medicines,
             'pharmacyCount' => count($data['pharmacies']),
             'medicineCount' => count($data['medicines']),
-            'recentRequests' => $requests,
+            'transactionCount' => $transactions->count(),
+            'recentTransactions' => $transactions->take(3),
         ]);
     }
+
 
     /**
      * Menampilkan daftar obat.
@@ -53,6 +96,28 @@ class CustomerController extends Controller
 
         abort_if(!$medicine, 404);
 
+        $pharmacyIds = collect($medicine['offers'])
+            ->pluck('pharmacy_id')
+            ->unique()
+            ->values();
+
+        $vouchersByPharmacy = Voucher::whereIn('pharmacy_id', $pharmacyIds)
+            ->where('is_active', true)
+            ->where('starts_at', '<=', now())
+            ->where('expires_at', '>=', now())
+            ->whereColumn('used_quota', '<', 'quota')
+            ->get()
+            ->groupBy('pharmacy_id');
+
+        foreach ($medicine['offers'] as &$offer) {
+            $offer['vouchers'] = $vouchersByPharmacy->get(
+                $offer['pharmacy_id'],
+                collect()
+            );
+        }
+
+        unset($offer);
+
         return view('customer.medicines.show', compact('medicine'));
     }
 
@@ -69,11 +134,17 @@ class CustomerController extends Controller
     /**
      * Menampilkan riwayat permintaan konfirmasi lama.
      */
+    /**
+ * Menampilkan riwayat pembelian customer.
+ */
     public function requests()
     {
-        $requests = $this->requestsData();
+        $transactions = Transaction::where('customer_id', auth()->id())
+            ->with(['pharmacy', 'items'])
+            ->latest()
+            ->get();
 
-        return view('customer.requests.index', compact('requests'));
+        return view('customer.requests.index', compact('transactions'));
     }
 
     /**
@@ -157,9 +228,23 @@ class CustomerController extends Controller
             return (int) $item['unit_price'] * (int) $item['quantity'];
         });
 
+        $claimedVoucherIds = array_map(
+            'intval',
+            session('claimed_vouchers', [])
+        );
+
+        $claimedVouchers = Voucher::with('pharmacy')
+            ->whereIn('id', $claimedVoucherIds)
+            ->where('is_active', true)
+            ->where('starts_at', '<=', now())
+            ->where('expires_at', '>=', now())
+            ->whereColumn('used_quota', '<', 'quota')
+            ->get();
+
         return view('customer.cart.index', [
             'cart' => $cart,
             'subtotal' => $subtotal,
+            'claimedVouchers' => $claimedVouchers,
         ]);
     }
 

@@ -44,10 +44,10 @@
             <div class="lbl">Apotek terdaftar</div>
         </a>
         <a href="{{ route('customer.requests') }}" class="fg-stat">
-            <div class="ico"><i class="bi bi-chat-dots"></i></div>
-            <div class="num">{{ count($recentRequests) }}</div>
-            <div class="lbl">Pembelian terbaru</div>
-        </a>
+        <div class="ico"><i class="bi bi-clock-history"></i></div>
+        <div class="num">{{ $transactionCount }}</div>
+        <div class="lbl">Pembelian terbaru</div>
+    </a>
     </div>
 
     {{-- Obat populer --}}
@@ -61,34 +61,44 @@
         @endforeach
     </div>
 
-    {{-- Permintaan terbaru --}}
+    
+    {{-- Riwayat pembelian terbaru --}}
     <div class="fg-section-head">
         <h2 class="fg-section-title">Riwayat pembelian terbaru</h2>
         <a href="{{ route('customer.requests') }}">Lihat riwayat pembelian</a>
     </div>
 
-    @if (count($recentRequests) === 0)
+    @if ($recentTransactions->isEmpty())
         <div class="fg-card fg-empty">
-            <div class="ico"><i class="bi bi-chat-dots"></i></div>
+            <div class="ico"><i class="bi bi-clock-history"></i></div>
             <h3>Belum ada riwayat pembelian</h3>
-            <p>Saat kamu minta apotek mengonfirmasi stok, statusnya muncul di sini.</p>
+            <p>Pesanan yang berhasil kamu buat akan muncul di sini.</p>
         </div>
     @else
         <div class="fg-card">
             <ul class="fg-list">
-                @foreach ($recentRequests as $r)
+                @foreach ($recentTransactions as $transaction)
                     <li>
-                        <span class="ico {{ $r['status'] === 'unavailable' ? 'out' : ($r['status'] === 'pending' ? 'low' : '') }}">
-                            <i class="bi {{ $r['status'] === 'available' ? 'bi-check2-circle' : ($r['status'] === 'unavailable' ? 'bi-x-circle' : 'bi-hourglass-split') }}"></i>
+                        <span class="ico">
+                            <i class="bi bi-bag-check"></i>
                         </span>
+
                         <div class="body">
-                            <strong>{{ $r['medicine'] }}</strong>
-                            <span>{{ $r['pharmacy'] }} &middot; {{ $r['date'] }}</span>
+                            @foreach ($transaction->items as $item)
+                                <strong>{{ $item->medicine_name }}</strong>
+                                <span>Jumlah: {{ $item->quantity }}</span>
+                            @endforeach
+
+                            <span>
+                                {{ $transaction->pharmacy->pharmacy_name ?? 'Apotek' }}
+                                &middot;
+                                {{ $transaction->created_at?->translatedFormat('d M Y H:i') ?? '-' }}
+                            </span>
                         </div>
-                        @include('customer.requests._status', ['status' => $r['status']])
                     </li>
                 @endforeach
             </ul>
         </div>
     @endif
+
 @endsection

@@ -113,6 +113,79 @@
                     <span class="fg-pill {{ $cls }}">{{ $txt }}</span>
                 </div>
 
+                @php
+                    $claimedVoucherIds = array_map(
+                        'intval',
+                        session('claimed_vouchers', [])
+                    );
+                @endphp
+
+                @if ($o['vouchers']->isNotEmpty())
+                    <div class="mt-2 text-start">
+                        <div class="small fw-bold mb-2">
+                            <i class="bi bi-ticket-perforated text-success me-1"></i>
+                            Voucher Apotek
+                        </div>
+
+                        @foreach ($o['vouchers'] as $voucher)
+                            <div class="border rounded-3 p-2 mb-2">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <div class="fw-bold text-success">
+                                            @if ($voucher->type === 'percentage')
+                                                Diskon {{ number_format($voucher->value, 0, ',', '.') }}%
+                                            @else
+                                                Diskon Rp{{ number_format($voucher->value, 0, ',', '.') }}
+                                            @endif
+                                        </div>
+
+                                        <div class="small text-muted">
+                                            Minimum belanja:
+                                            Rp{{ number_format($voucher->minimum_purchase, 0, ',', '.') }}
+                                        </div>
+
+                                        @if ($voucher->maximum_discount)
+                                            <div class="small text-muted">
+                                                Maksimal diskon:
+                                                Rp{{ number_format($voucher->maximum_discount, 0, ',', '.') }}
+                                            </div>
+                                        @endif
+
+                                        <div class="small text-muted">
+                                            Berlaku sampai:
+                                            {{ $voucher->expires_at->format('d/m/Y') }}
+                                        </div>
+
+                                        <div class="small text-muted">
+                                            Sisa kuota:
+                                            {{ $voucher->quota - $voucher->used_quota }}
+                                        </div>
+                                    </div>
+
+                                    @if (in_array((int) $voucher->id, $claimedVoucherIds, true))
+                                        <button type="button" class="btn btn-sm btn-outline-success" disabled>
+                                            <i class="bi bi-check-circle me-1"></i>
+                                            Diklaim
+                                        </button>
+                                    @else
+                                        <form
+                                            action="{{ route('customer.vouchers.claim', $voucher->id) }}"
+                                            method="POST"
+                                            class="mb-0"
+                                        >
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-success">
+                                                Klaim
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+
                 <form
                     action="{{ route('customer.cart.add') }}"
                     method="POST"

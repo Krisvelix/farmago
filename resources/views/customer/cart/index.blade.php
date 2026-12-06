@@ -28,7 +28,54 @@
     @else
         @php
             $savedVoucher = session('checkout_voucher');
-            $savedVoucherDiscount = ($savedVoucher['use'] ?? false) ? (int) ($savedVoucher['discount'] ?? 0) : 0;
+            $selectedVoucherId = (int) ($savedVoucher['voucher_id'] ?? 0);
+
+            $selectedVoucher = $claimedVouchers->firstWhere(
+                'id',
+                $selectedVoucherId
+            );
+
+            $cartPharmacyIds = collect($cart)
+                ->pluck('pharmacy_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique();
+
+            $savedVoucherDiscount = 0;
+
+            if (
+                $selectedVoucher &&
+                $cartPharmacyIds->count() === 1 &&
+                $cartPharmacyIds->contains((int) $selectedVoucher->pharmacy_id)
+            ) {
+                $voucherSubtotal = collect($cart)
+                    ->filter(fn ($item) =>
+                        (int) $item['pharmacy_id'] === (int) $selectedVoucher->pharmacy_id
+                    )
+                    ->sum(fn ($item) =>
+                        (int) $item['unit_price'] * (int) $item['quantity']
+                    );
+
+                if ($voucherSubtotal >= $selectedVoucher->minimum_purchase) {
+                    if ($selectedVoucher->type === 'percentage') {
+                        $savedVoucherDiscount = (int) floor(
+                            $voucherSubtotal * $selectedVoucher->value / 100
+                        );
+                    } else {
+                        $savedVoucherDiscount = min(
+                            $selectedVoucher->value,
+                            $voucherSubtotal
+                        );
+                    }
+
+                    if ($selectedVoucher->maximum_discount !== null) {
+                        $savedVoucherDiscount = min(
+                            $savedVoucherDiscount,
+                            $selectedVoucher->maximum_discount
+                        );
+                    }
+                }
+            }
+
             $cartTotal = max(0, $subtotal - $savedVoucherDiscount);
         @endphp
 
@@ -130,30 +177,89 @@
 
                     <form action="{{ route('customer.cart.voucher.apply') }}" method="POST" class="border rounded-3 p-3 mb-3">
                         @csrf
-                        <label for="voucher_code" class="form-label fw-semibold">Cek Voucher</label>
-                        <div class="input-group mb-2">
-                            <input type="text" id="voucher_code" name="voucher_code" class="form-control text-uppercase"
-                                   value="{{ $savedVoucher['code'] ?? old('voucher_code') }}" placeholder="Kode voucher" maxlength="50" required>
-                            <button type="submit" class="btn btn-outline-success">Cek</button>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="use_voucher" name="use_voucher" value="1"
-                                   {{ ($savedVoucher['use'] ?? false) ? 'checked' : '' }}>
-                            <label class="form-check-label small" for="use_voucher">Gunakan voucher jika valid</label>
-                        </div>
-                        @if ($savedVoucher)
-                            <div class="small text-success mt-2">Voucher {{ $savedVoucher['code'] }} tersimpan dan valid.</div>
+                        <div class="border rounded-3 p-3 mb-3">
+    <div class="fw-semibold mb-3">
+        <i class="bi bi-ticket-perforated text-success me-1"></i>
+        Voucher Saya
+    </div>
+
+    @forelse ($claimedVouchers as $voucher)
+        @php
+            $voucherPharmacySubtotal = collect($cart)
+                ->filter(fn ($item) =>
+                    (int) $item['pharmacy_id'] === (int) $voucher->pharmacy_id
+                )
+                ->sum(fn ($item) =>
+                    (int) $item['unit_price'] * (int) $item['quantity']
+                );
+
+            $samePharmacy = $cartPharmacyIds->count() === 1
+                && $cartPharmacyIds->contains((int) $voucher->pharmacy_id);
+
+            $minimumMet = $voucherPharmacySubtotal >= $voucher->minimum_purchase;
+
+            $isSelected = $selectedVoucherId === (int) $voucher->id;
+        @endphp
+
+        <div class="border rounded-3 p-2 mb-2">
+            <div class="d-flex justify-content-between gap-2">
+                <div>
+                    <div class="fw-bold text-success">
+                        @if ($voucher->type === 'percentage')
+                            Diskon {{ $voucher->value }}%
+                        @else
+                            Diskon Rp{{ number_format($voucher->value, 0, ',', '.') }}
                         @endif
+                    </div>
+
+                    <div class="small text-muted">
+                        {{ $voucher->pharmacy->pharmacy_name ?? 'Apotek' }}
+                    </div>
+
+                    <div class="small text-muted">
+                        Minimum belanja:
+                        Rp{{ number_format($voucher->minimum_purchase, 0, ',', '.') }}
+                    </div>
+
+                    <div class="small text-muted">
+                        Berlaku sampai:
+                        {{ $voucher->expires_at->format('d/m/Y') }}
+                    </div>
+                </div>
+
+                @if ($isSelected)
+                    <span class="badge bg-success align-self-start">Dipilih</span>
+                @else
+                    <form action="{{ route('customer.cart.voucher.apply') }}"
+                          method="POST">
+                        @csrf
+                        <input type="hidden" name="voucher_id" value="{{ $voucher->id }}">
+
+                        <button type="submit"
+                                class="btn btn-sm btn-outline-success"
+                                @disabled(!$samePharmacy || !$minimumMet)>
+                            Pilih
+                        </button>
                     </form>
+                @endif
+            </div>
 
-                    @if ($savedVoucher)
-                        <form action="{{ route('customer.cart.voucher.remove') }}" method="POST" class="mt-2">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-sm btn-link text-danger p-0">Jangan gunakan voucher</button>
-                        </form>
-                    @endif
-
+            @if (!$samePharmacy)
+                <div class="small text-danger mt-2">
+                    Voucher hanya berlaku untuk belanja dari apotek penerbit.
+                </div>
+            @elseif (!$minimumMet)
+                <div class="small text-danger mt-2">
+                    Belanja belum memenuhi minimum penggunaan voucher.
+                </div>
+            @endif
+        </div>
+    @empty
+        <p class="small text-muted mb-0">
+            Belum ada voucher yang kamu klaim.
+        </p>
+    @endforelse
+</div>
                     <hr>
 
                     @if ($savedVoucher && $savedVoucherDiscount > 0)

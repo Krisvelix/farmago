@@ -18,37 +18,91 @@ class CheckoutController extends Controller
     public function applyVoucher(Request $request)
     {
         $validated = $request->validate([
-            'voucher_code' => ['required', 'string', 'max:50'],
-            'use_voucher' => ['nullable', 'boolean'],
+            'voucher_id' => ['required', 'integer', 'exists:vouchers,id'],
         ]);
+
         $cart = session('cart', []);
 
         if (empty($cart)) {
-            return redirect()->route('customer.cart')->with('error', 'Keranjang masih kosong.');
+            return redirect()->route('customer.cart')
+                ->with('error', 'Keranjang masih kosong.');
         }
 
-        [$voucher, $subtotal] = $this->findUsableVoucher($validated['voucher_code'], $cart);
-        $discount = $this->calculateDiscount($voucher, $subtotal);
+        $claimedVoucherIds = array_map(
+            'intval',
+            session('claimed_vouchers', [])
+        );
+
+        $voucher = Voucher::with('pharmacy')
+            ->findOrFail($validated['voucher_id']);
+
+        if (!in_array((int) $voucher->id, $claimedVoucherIds, true)) {
+            return back()->with('error', 'Kamu belum mengklaim voucher ini.');
+        }
+
+        if (
+            !$voucher->is_active ||
+            now()->lt($voucher->starts_at) ||
+            now()->gt($voucher->expires_at) ||
+            $voucher->used_quota >= $voucher->quota ||
+            !$voucher->pharmacy ||
+            $voucher->pharmacy->verification_status !== 'approved'
+        ) {
+            return back()->with('error', 'Voucher sudah tidak tersedia.');
+        }
+
+        $cartPharmacyIds = collect($cart)
+            ->map(fn ($item) => (int) ($item['pharmacy_id'] ?? 0))
+            ->unique();
+
+        if (
+            $cartPharmacyIds->count() !== 1 ||
+            !$cartPharmacyIds->contains((int) $voucher->pharmacy_id)
+        ) {
+            return back()->with(
+                'error',
+                'Voucher hanya dapat digunakan jika semua obat berasal dari apotek penerbit voucher.'
+            );
+        }
+
+        $pharmacySubtotal = collect($cart)
+            ->filter(
+                fn ($item) =>
+                    (int) ($item['pharmacy_id'] ?? 0) === (int) $voucher->pharmacy_id
+            )
+            ->sum(
+                fn ($item) =>
+                    (int) $item['unit_price'] * (int) $item['quantity']
+            );
+
+        if ($pharmacySubtotal < $voucher->minimum_purchase) {
+            $minimum = number_format(
+                $voucher->minimum_purchase,
+                0,
+                ',',
+                '.'
+            );
+
+            return back()->with(
+                'error',
+                "Minimum belanja untuk voucher ini adalah Rp{$minimum}."
+            );
+        }
 
         session()->put('checkout_voucher', [
-            'code' => $voucher->code,
-            'discount' => $discount,
-            'use' => $request->boolean('use_voucher'),
+            'voucher_id' => $voucher->id,
         ]);
 
-        return redirect()->route('customer.cart')->with(
-            'success',
-            $request->boolean('use_voucher')
-                ? 'Voucher valid dan diskon sudah diterapkan.'
-                : 'Voucher valid dan disimpan. Voucher belum digunakan.'
-        );
+        return redirect()->route('customer.cart')
+            ->with('success', 'Voucher berhasil dipilih dan siap digunakan.');
     }
 
     public function removeVoucher()
     {
         session()->forget('checkout_voucher');
 
-        return redirect()->route('customer.cart')->with('success', 'Voucher tidak digunakan.');
+        return redirect()->route('customer.cart')
+            ->with('success', 'Voucher tidak digunakan.');
     }
 
     public function create()
@@ -56,15 +110,103 @@ class CheckoutController extends Controller
         $cart = session('cart', []);
 
         if (empty($cart)) {
-            return redirect()->route('customer.cart')->with('error', 'Keranjang masih kosong.');
+            return redirect()->route('customer.cart')
+                ->with('error', 'Keranjang masih kosong.');
         }
 
-        $subtotal = collect($cart)->sum(fn ($item) => (int) ($item['unit_price'] ?? 0) * (int) ($item['quantity'] ?? 0));
-        $appliedVoucher = session('checkout_voucher');
-        $discount = $appliedVoucher['use'] ?? false ? (int) ($appliedVoucher['discount'] ?? 0) : 0;
+        $subtotal = collect($cart)->sum(
+            fn ($item) =>
+                (int) ($item['unit_price'] ?? 0) *
+                (int) ($item['quantity'] ?? 0)
+        );
+
+        $appliedVoucher = null;
+        $discount = 0;
+
+        $voucherId = session('checkout_voucher.voucher_id');
+
+        if ($voucherId) {
+            $claimedVoucherIds = array_map(
+                'intval',
+                session('claimed_vouchers', [])
+            );
+
+            $voucher = Voucher::with('pharmacy')->find($voucherId);
+
+            if (
+                !$voucher ||
+                !in_array((int) $voucherId, $claimedVoucherIds, true) ||
+                !$voucher->is_active ||
+                now()->lt($voucher->starts_at) ||
+                now()->gt($voucher->expires_at) ||
+                $voucher->used_quota >= $voucher->quota ||
+                !$voucher->pharmacy ||
+                $voucher->pharmacy->verification_status !== 'approved'
+            ) {
+                session()->forget('checkout_voucher');
+
+                return redirect()->route('customer.cart')
+                    ->with(
+                        'error',
+                        'Voucher sudah tidak tersedia. Silakan pilih voucher lain.'
+                    );
+            }
+
+            $pharmacyIds = collect($cart)
+                ->pluck('pharmacy_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique();
+
+            if (
+                $pharmacyIds->count() !== 1 ||
+                !$pharmacyIds->contains((int) $voucher->pharmacy_id)
+            ) {
+                return redirect()->route('customer.cart')
+                    ->with(
+                        'error',
+                        'Voucher hanya berlaku untuk belanja dari satu apotek penerbit.'
+                    );
+            }
+
+            $voucherSubtotal = collect($cart)
+                ->filter(
+                    fn ($item) =>
+                        (int) $item['pharmacy_id'] === (int) $voucher->pharmacy_id
+                )
+                ->sum(
+                    fn ($item) =>
+                        (int) $item['unit_price'] * (int) $item['quantity']
+                );
+
+            if ($voucherSubtotal < $voucher->minimum_purchase) {
+                return redirect()->route('customer.cart')
+                    ->with(
+                        'error',
+                        'Subtotal belum memenuhi minimum belanja voucher.'
+                    );
+            }
+
+            $discount = $this->calculateDiscount(
+                $voucher,
+                (int) $voucherSubtotal
+            );
+
+            $appliedVoucher = [
+                'voucher_id' => $voucher->id,
+                'code' => $voucher->code,
+                'use' => true,
+            ];
+        }
+
         $grandTotal = max(0, $subtotal - $discount);
 
-        return view('customer.checkout.index', compact('cart', 'subtotal', 'appliedVoucher', 'discount', 'grandTotal'));
+        return view('customer.checkout.index', compact(
+            'cart',
+            'subtotal',
+            'appliedVoucher',
+            'discount',
+            'grandTotal'
+        ));
     }
 
     public function store(Request $request)
@@ -74,228 +216,195 @@ class CheckoutController extends Controller
             'recipient_phone' => ['required', 'string', 'max:30'],
             'shipping_address' => ['required', 'string', 'max:2000'],
             'note' => ['nullable', 'string', 'max:1000'],
-            'voucher_code' => ['nullable', 'string', 'max:50'],
-            'use_voucher' => ['nullable', 'boolean'],
         ]);
 
         $cart = session('cart', []);
 
         if (empty($cart)) {
-            return redirect()->route('customer.cart')->with('error', 'Keranjang masih kosong.');
+            return redirect()->route('customer.cart')
+                ->with('error', 'Keranjang masih kosong.');
         }
 
-        try {
-            $checkout = DB::transaction(function () use ($validated, $cart) {
-                $lockedItems = [];
+        $checkout = DB::transaction(function () use ($validated, $cart) {
+            $lockedItems = [];
 
-                foreach ($cart as $key => $cartItem) {
-                    $medicineId = (int) ($cartItem['medicine_id'] ?? $key);
-                    $quantity = (int) ($cartItem['quantity'] ?? 0);
+            foreach ($cart as $key => $cartItem) {
+                $medicineId = (int) ($cartItem['medicine_id'] ?? $key);
+                $quantity = (int) ($cartItem['quantity'] ?? 0);
 
-                    if ($medicineId < 1 || $quantity < 1) {
-                        throw ValidationException::withMessages([
-                            'cart' => 'Isi keranjang tidak valid. Silakan periksa kembali keranjang Anda.',
-                        ]);
-                    }
-
-                    $medicine = Medicine::with('pharmacy')->lockForUpdate()->find($medicineId);
-
-                    if (
-                        !$medicine ||
-                        !$medicine->is_available ||
-                        $medicine->stock < $quantity ||
-                        !$medicine->pharmacy ||
-                        $medicine->pharmacy->verification_status !== 'approved'
-                    ) {
-                        $medicineName = $medicine?->name ?? 'tidak ditemukan';
-
-                        throw ValidationException::withMessages([
-                            'cart' => "Stok atau ketersediaan obat '{$medicineName}' berubah. Keranjang tidak dihapus.",
-                        ]);
-                    }
-
-                    $lockedItems[] = compact('medicine', 'quantity');
+                if ($medicineId < 1 || $quantity < 1) {
+                    throw ValidationException::withMessages([
+                        'cart' => 'Isi keranjang tidak valid. Silakan periksa kembali keranjang Anda.',
+                    ]);
                 }
 
-                $groups = collect($lockedItems)->groupBy(fn ($item) => $item['medicine']->pharmacy_id);
-                $subtotal = collect($lockedItems)->sum(fn ($item) => $item['medicine']->price * $item['quantity']);
-                $voucher = null;
-                $discountTotal = 0;
+                $medicine = Medicine::with('pharmacy')
+                    ->lockForUpdate()
+                    ->find($medicineId);
 
-                $voucherCode = (bool) ($validated['use_voucher'] ?? false)
-                    ? ($validated['voucher_code'] ?? session('checkout_voucher.code'))
-                    : null;
+                if (
+                    !$medicine ||
+                    !$medicine->is_available ||
+                    $medicine->stock < $quantity ||
+                    !$medicine->pharmacy ||
+                    $medicine->pharmacy->verification_status !== 'approved'
+                ) {
+                    $medicineName = $medicine?->name ?? 'tidak ditemukan';
 
-                if (filled($voucherCode)) {
-                    $code = strtoupper(trim($voucherCode));
-                    $voucher = Voucher::where('code', $code)->lockForUpdate()->first();
-
-                    if (
-                        !$voucher ||
-                        !$voucher->is_active ||
-                        now()->lt($voucher->starts_at) ||
-                        now()->gt($voucher->expires_at) ||
-                        $voucher->used_quota >= $voucher->quota ||
-                        !$voucher->pharmacy ||
-                        $voucher->pharmacy->verification_status !== 'approved'
-                    ) {
-                        throw ValidationException::withMessages([
-                            'voucher_code' => 'Voucher tidak tersedia, sudah kedaluwarsa, atau kuotanya habis.',
-                        ]);
-                    }
-
-                    if ($groups->count() !== 1 || !$groups->has($voucher->pharmacy_id)) {
-                        throw ValidationException::withMessages([
-                            'voucher_code' => 'Voucher hanya dapat digunakan jika semua item berasal dari apotek penerbit voucher.',
-                        ]);
-                    }
-
-                    $voucherSubtotal = $groups->get($voucher->pharmacy_id)->sum(
-                        fn ($item) => $item['medicine']->price * $item['quantity']
-                    );
-
-                    if ($voucherSubtotal < $voucher->minimum_purchase) {
-                        throw ValidationException::withMessages([
-                            'voucher_code' => 'Total belanja belum mencapai minimum penggunaan voucher.',
-                        ]);
-                    }
-
-                    $discountTotal = $voucher->type === 'percentage'
-                        ? (int) floor($voucherSubtotal * $voucher->value / 100)
-                        : min($voucher->value, $voucherSubtotal);
-
-                    if ($voucher->maximum_discount !== null) {
-                        $discountTotal = min($discountTotal, $voucher->maximum_discount);
-                    }
-
-                    $voucher->increment('used_quota');
+                    throw ValidationException::withMessages([
+                        'cart' => "Stok atau ketersediaan obat '{$medicineName}' berubah. Keranjang tidak dihapus.",
+                    ]);
                 }
 
-                $checkout = Checkout::create([
-                    'checkout_code' => $this->uniqueCode('CHK'),
+                $lockedItems[] = compact('medicine', 'quantity');
+            }
+
+            $groups = collect($lockedItems)->groupBy(
+                fn ($item) => $item['medicine']->pharmacy_id
+            );
+
+            $subtotal = collect($lockedItems)->sum(
+                fn ($item) =>
+                    $item['medicine']->price * $item['quantity']
+            );
+
+            $voucher = null;
+            $discountTotal = 0;
+
+            $voucherId = session('checkout_voucher.voucher_id');
+
+            $claimedVoucherIds = array_map(
+                'intval',
+                session('claimed_vouchers', [])
+            );
+
+            if ($voucherId) {
+                $voucher = Voucher::with('pharmacy')
+                    ->lockForUpdate()
+                    ->find($voucherId);
+
+                if (
+                    !$voucher ||
+                    !in_array((int) $voucherId, $claimedVoucherIds, true) ||
+                    !$voucher->is_active ||
+                    now()->lt($voucher->starts_at) ||
+                    now()->gt($voucher->expires_at) ||
+                    $voucher->used_quota >= $voucher->quota ||
+                    !$voucher->pharmacy ||
+                    $voucher->pharmacy->verification_status !== 'approved'
+                ) {
+                    throw ValidationException::withMessages([
+                        'voucher' => 'Voucher tidak tersedia, kedaluwarsa, atau kuotanya habis.',
+                    ]);
+                }
+
+                if (
+                    $groups->count() !== 1 ||
+                    !$groups->has($voucher->pharmacy_id)
+                ) {
+                    throw ValidationException::withMessages([
+                        'voucher' => 'Voucher hanya dapat digunakan jika semua item berasal dari apotek penerbit voucher.',
+                    ]);
+                }
+
+                $voucherSubtotal = $groups->get($voucher->pharmacy_id)->sum(
+                    fn ($item) =>
+                        $item['medicine']->price * $item['quantity']
+                );
+
+                if ($voucherSubtotal < $voucher->minimum_purchase) {
+                    throw ValidationException::withMessages([
+                        'voucher' => 'Total belanja belum mencapai minimum penggunaan voucher.',
+                    ]);
+                }
+
+                $discountTotal = $this->calculateDiscount(
+                    $voucher,
+                    (int) $voucherSubtotal
+                );
+
+                $voucher->increment('used_quota');
+            }
+
+            $checkout = Checkout::create([
+                'checkout_code' => $this->uniqueCode('CHK'),
+                'customer_id' => auth()->id(),
+                'voucher_id' => $voucher?->id,
+                'voucher_code_snapshot' => $voucher?->code,
+                'subtotal' => $subtotal,
+                'discount_total' => $discountTotal,
+                'grand_total' => max(0, $subtotal - $discountTotal),
+                'recipient_name' => $validated['recipient_name'],
+                'recipient_phone' => $validated['recipient_phone'],
+                'shipping_address' => $validated['shipping_address'],
+                'note' => $validated['note'] ?? null,
+            ]);
+
+            foreach ($groups as $pharmacyId => $items) {
+                $groupSubtotal = $items->sum(
+                    fn ($item) =>
+                        $item['medicine']->price * $item['quantity']
+                );
+
+                $groupDiscount = $voucher &&
+                    (int) $pharmacyId === (int) $voucher->pharmacy_id
+                    ? $discountTotal
+                    : 0;
+
+                $transaction = Transaction::create([
+                    'checkout_id' => $checkout->id,
                     'customer_id' => auth()->id(),
-                    'voucher_id' => $voucher?->id,
-                    'voucher_code_snapshot' => $voucher?->code,
-                    'subtotal' => $subtotal,
-                    'discount_total' => $discountTotal,
-                    'grand_total' => $subtotal - $discountTotal,
-                    'recipient_name' => $validated['recipient_name'],
-                    'recipient_phone' => $validated['recipient_phone'],
-                    'shipping_address' => $validated['shipping_address'],
-                    'note' => $validated['note'] ?? null,
+                    'pharmacy_id' => $pharmacyId,
+                    'order_code' => $this->uniqueCode('ORD'),
+                    'subtotal' => $groupSubtotal,
+                    'discount_amount' => $groupDiscount,
+                    'total' => $groupSubtotal - $groupDiscount,
+                    'order_status' => 'menunggu_konfirmasi',
+                    'payment_status' => 'belum_dibayar',
                 ]);
 
-                foreach ($groups as $pharmacyId => $items) {
-                    $groupSubtotal = $items->sum(fn ($item) => $item['medicine']->price * $item['quantity']);
-                    $groupDiscount = $voucher && (int) $pharmacyId === (int) $voucher->pharmacy_id
-                        ? $discountTotal
-                        : 0;
+                foreach ($items as $item) {
+                    $medicine = $item['medicine'];
+                    $quantity = $item['quantity'];
 
-                    $transaction = Transaction::create([
-                        'checkout_id' => $checkout->id,
-                        'customer_id' => auth()->id(),
-                        'pharmacy_id' => $pharmacyId,
-                        'order_code' => $this->uniqueCode('ORD'),
-                        'subtotal' => $groupSubtotal,
-                        'discount_amount' => $groupDiscount,
-                        'total' => $groupSubtotal - $groupDiscount,
-                        'order_status' => 'menunggu_konfirmasi',
-                        'payment_status' => 'belum_dibayar',
+                    $transaction->items()->create([
+                        'medicine_id' => $medicine->id,
+                        'medicine_name' => $medicine->name,
+                        'unit' => $medicine->unit,
+                        'unit_price' => $medicine->price,
+                        'quantity' => $quantity,
+                        'line_total' => $medicine->price * $quantity,
                     ]);
 
-                    foreach ($items as $item) {
-                        $medicine = $item['medicine'];
-                        $quantity = $item['quantity'];
+                    $medicine->decrement('stock', $quantity);
 
-                        $transaction->items()->create([
-                            'medicine_id' => $medicine->id,
-                            'medicine_name' => $medicine->name,
-                            'unit' => $medicine->unit,
-                            'unit_price' => $medicine->price,
-                            'quantity' => $quantity,
-                            'line_total' => $medicine->price * $quantity,
+                    if ($medicine->stock <= 0) {
+                        $medicine->update([
+                            'is_available' => false,
                         ]);
-
-                        $medicine->decrement('stock', $quantity);
-                        if ($medicine->stock <= 0) {
-                            $medicine->update(['is_available' => false]);
-                        }
                     }
-
-                    Payment::create([
-                        'transaction_id' => $transaction->id,
-                        'method' => 'cod',
-                        'status' => 'belum_dibayar',
-                    ]);
                 }
 
-                return $checkout;
-            });
-        } catch (ValidationException $exception) {
-            throw $exception;
-        }
-
-        session()->forget('cart');
-
-        return redirect()->route('customer.cart')
-            ->with('success', "Checkout berhasil dibuat dengan kode {$checkout->checkout_code}. Pembayaran dilakukan secara COD.");
-    }
-
-    private function findUsableVoucher(string $code, array $cart): array
-    {
-        $voucher = Voucher::where('code', strtoupper(trim($code)))->first();
-
-        if (
-            !$voucher ||
-            !$voucher->is_active ||
-            now()->lt($voucher->starts_at) ||
-            now()->gt($voucher->expires_at) ||
-            $voucher->used_quota >= $voucher->quota ||
-            !$voucher->pharmacy ||
-            $voucher->pharmacy->verification_status !== 'approved'
-        ) {
-            throw ValidationException::withMessages([
-                'voucher_code' => 'Voucher tidak valid, tidak aktif, kedaluwarsa, atau kuotanya habis.',
-            ]);
-        }
-
-        $items = collect($cart)->filter(fn ($item) => (int) ($item['quantity'] ?? 0) > 0);
-        $lockedItems = $items->map(function ($item, $key) {
-            $medicineId = (int) ($item['medicine_id'] ?? $key);
-            $quantity = (int) ($item['quantity'] ?? 0);
-            $medicine = Medicine::with('pharmacy')->find($medicineId);
-
-            if (
-                !$medicine ||
-                !$medicine->is_available ||
-                $medicine->stock < $quantity ||
-                !$medicine->pharmacy ||
-                $medicine->pharmacy->verification_status !== 'approved'
-            ) {
-                throw ValidationException::withMessages([
-                    'voucher_code' => 'Stok atau ketersediaan obat berubah. Periksa kembali keranjang Anda.',
+                Payment::create([
+                    'transaction_id' => $transaction->id,
+                    'method' => 'cod',
+                    'status' => 'belum_dibayar',
                 ]);
             }
 
-            return compact('medicine', 'quantity');
+            return $checkout;
         });
-        $pharmacyIds = $lockedItems->map(fn ($item) => (int) $item['medicine']->pharmacy_id)->unique();
 
-        if ($pharmacyIds->count() !== 1 || !$pharmacyIds->contains((int) $voucher->pharmacy_id)) {
-            throw ValidationException::withMessages([
-                'voucher_code' => 'Voucher hanya dapat digunakan jika semua item berasal dari apotek penerbit voucher.',
-            ]);
-        }
+        session()->forget([
+            'cart',
+            'checkout_voucher',
+        ]);
 
-        $subtotal = $lockedItems->sum(fn ($item) => $item['medicine']->price * $item['quantity']);
-
-        if ($subtotal < $voucher->minimum_purchase) {
-            throw ValidationException::withMessages([
-                'voucher_code' => 'Total belanja belum mencapai minimum penggunaan voucher.',
-            ]);
-        }
-
-        return [$voucher, $subtotal];
+        return redirect()->route('customer.cart')
+            ->with(
+                'success',
+                "Checkout berhasil dibuat dengan kode {$checkout->checkout_code}. Pembayaran dilakukan secara COD."
+            );
     }
 
     private function calculateDiscount(Voucher $voucher, int $subtotal): int
@@ -314,8 +423,10 @@ class CheckoutController extends Controller
         do {
             $code = $prefix . '-' . strtoupper(Str::random(10));
         } while (
-            ($prefix === 'CHK' && Checkout::where('checkout_code', $code)->exists()) ||
-            ($prefix === 'ORD' && Transaction::where('order_code', $code)->exists())
+            ($prefix === 'CHK' &&
+                Checkout::where('checkout_code', $code)->exists()) ||
+            ($prefix === 'ORD' &&
+                Transaction::where('order_code', $code)->exists())
         );
 
         return $code;

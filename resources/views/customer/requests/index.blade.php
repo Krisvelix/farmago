@@ -1,79 +1,90 @@
+
 @extends('customer.layouts.app')
 
 @section('title', 'Riwayat Pembelian')
 
 @section('content')
     <div class="fg-page-head">
-        <h1>Riwayat pembelian</h1>
-        <p>Pantau riwayat pembelian dan jawaban apotek atas permintaan stok yang kamu kirim.</p>
+        <h1>Riwayat Pembelian</h1>
+        <p>Lihat daftar obat yang pernah kamu pesan melalui Farmago.</p>
     </div>
 
-    @if (count($requests) === 0)
+    @if ($transactions->isEmpty())
         <div class="fg-card fg-empty">
-            <div class="ico"><i class="bi bi-chat-dots"></i></div>
+            <div class="ico"><i class="bi bi-bag-x"></i></div>
             <h3>Belum ada riwayat pembelian</h3>
-            <p>Buka detail obat lalu tekan &ldquo;Minta konfirmasi&rdquo; untuk menanyakan stok ke apotek.</p>
-            <a href="{{ route('customer.medicines') }}" class="fg-btn"><i class="bi bi-search"></i> Cari obat</a>
+            <p>Pesanan yang berhasil kamu buat akan muncul di halaman ini.</p>
+            <a href="{{ route('customer.medicines') }}" class="fg-btn">
+                <i class="bi bi-search"></i> Cari obat
+            </a>
         </div>
     @else
-        {{-- HP: daftar. Desktop: tabel. --}}
+        {{-- Tampilan HP --}}
         <div class="fg-card d-lg-none">
             <ul class="fg-list">
-                @foreach ($requests as $r)
+                @foreach ($transactions as $transaction)
                     <li>
-                        <span class="ico {{ $r['status'] === 'unavailable' ? 'out' : ($r['status'] === 'pending' ? 'low' : '') }}">
-                            <i class="bi {{ $r['status'] === 'available' ? 'bi-check2-circle' : ($r['status'] === 'unavailable' ? 'bi-x-circle' : 'bi-hourglass-split') }}"></i>
+                        <span class="ico">
+                            <i class="bi bi-bag-check"></i>
                         </span>
+
                         <div class="body">
-                            <strong>{{ $r['medicine'] }}</strong>
-                            <span>{{ $r['pharmacy'] }} &middot; {{ $r['date'] }}</span>
-                            <span>Jumlah: {{ $r['quantity'] }}</span>
-                            @if ($r['note'])
-                                <span>Catatan: {{ $r['note'] }}</span>
-                            @endif
-                            @if ($r['responded_at'])
-                                <span>Direspons: {{ $r['responded_at'] }}</span>
-                            @endif
-                            @if ($r['response_note'])
-                                <span>{{ $r['response_note'] }}</span>
-                            @endif
+                            @foreach ($transaction->items as $item)
+                                <strong>{{ $item->medicine_name }}</strong>
+                                <span>Jumlah: {{ $item->quantity }}</span>
+                            @endforeach
+
+                            <span>
+                                {{ $transaction->pharmacy->pharmacy_name ?? 'Apotek' }}
+                                &middot;
+                                {{ $transaction->created_at?->translatedFormat('d M Y H:i') ?? '-' }}
+                            </span>
+
+                            <strong>
+                                Total Pembelian:
+                                Rp{{ number_format($transaction->total, 0, ',', '.') }}
+                            </strong>
                         </div>
-                        @include('customer.requests._status', ['status' => $r['status']])
                     </li>
                 @endforeach
             </ul>
         </div>
 
+        {{-- Tampilan desktop --}}
         <div class="fg-card d-none d-lg-block" style="overflow:hidden">
             <table class="fg-table">
                 <thead>
                     <tr>
                         <th>Obat</th>
                         <th>Apotek</th>
-                        <th>Waktu</th>
-                        <th>Status</th>
+                        <th>Waktu Pembelian</th>
+                        <th>Total Pembelian</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($requests as $r)
+                    @foreach ($transactions as $transaction)
                         <tr>
                             <td>
-                                <span class="fw-bold">{{ $r['medicine'] }}</span>
-                                <div class="small fg-muted">Jumlah: {{ $r['quantity'] }}</div>
-                                @if ($r['note'])
-                                    <div class="small fg-muted">Catatan: {{ $r['note'] }}</div>
-                                @endif
+                                @foreach ($transaction->items as $item)
+                                    <div class="fw-bold">
+                                        {{ $item->medicine_name }}
+                                    </div>
+                                    <div class="small fg-muted mb-1">
+                                        Jumlah: {{ $item->quantity }}
+                                    </div>
+                                @endforeach
                             </td>
-                            <td>{{ $r['pharmacy'] }}</td>
-                            <td class="fg-muted">{{ $r['date'] }}</td>
+
                             <td>
-                                @include('customer.requests._status', ['status' => $r['status']])
-                                @if ($r['responded_at'])
-                                    <div class="small fg-muted mt-1">Direspons: {{ $r['responded_at'] }}</div>
-                                @endif
-                                @if ($r['response_note'])
-                                    <div class="small mt-1">{{ $r['response_note'] }}</div>
-                                @endif
+                                {{ $transaction->pharmacy->pharmacy_name ?? 'Apotek' }}
+                            </td>
+
+                            <td class="fg-muted">
+                                {{ $transaction->created_at?->translatedFormat('d M Y H:i') ?? '-' }}
+                            </td>
+
+                            <td class="fw-bold">
+                                Rp{{ number_format($transaction->total, 0, ',', '.') }}
                             </td>
                         </tr>
                     @endforeach
