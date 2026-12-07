@@ -24,12 +24,32 @@
             <div class="fg-flash fg-flash-error mt-4 mb-0"><i class="bi bi-exclamation-circle-fill"></i><div><strong>Alasan penolakan</strong><div>{{ $pharmacy->rejection_reason }}</div></div></div>
         @endif
 
-        @if ($pharmacy->verification_status === 'pending')
-            <div class="fg-section-head"><h2 class="fg-section-title">Tindakan Verifikasi</h2></div>
-            <div class="row g-3">
-                <div class="col-md-5"><form action="{{ url('/admin/pharmacies/' . $pharmacy->id . '/approve') }}" method="POST">@csrf<button type="submit" class="fg-btn w-100" onclick="return confirm('Yakin ingin menyetujui pendaftaran apotek ini?')"><i class="bi bi-check-circle"></i> Setujui pendaftaran</button></form></div>
-                <div class="col-md-7"><form action="{{ url('/admin/pharmacies/' . $pharmacy->id . '/reject') }}" method="POST">@csrf<label class="fg-form-label">Alasan penolakan</label><textarea name="rejection_reason" class="form-control mb-2" rows="3" placeholder="Tuliskan alasan penolakan" required>{{ old('rejection_reason') }}</textarea><button type="submit" class="fg-btn w-100" style="background: var(--fg-red); border-color: var(--fg-red);" onclick="return confirm('Yakin ingin menolak pendaftaran apotek ini?')"><i class="bi bi-x-circle"></i> Tolak pendaftaran</button></form></div>
-            </div>
-        @endif
+        <div class="fg-section-head"><h2 class="fg-section-title">Tindakan Verifikasi</h2></div>
+        <div class="row g-3">
+            @if ($pharmacy->verification_status !== 'approved')
+                <div class="col-md-5">
+                    <form action="{{ url('/admin/pharmacies/' . $pharmacy->id . '/approve') }}" method="POST">
+                        @csrf
+                        <button type="submit" class="fg-btn w-100" onclick="return confirm('Yakin ingin menyetujui dan mengaktifkan apotek ini?')">
+                            <i class="bi bi-check-circle"></i>
+                            {{ $pharmacy->verification_status === 'rejected' ? 'Aktifkan kembali apotek' : 'Setujui pendaftaran' }}
+                        </button>
+                    </form>
+                </div>
+            @endif
+            @if ($pharmacy->verification_status !== 'rejected')
+                <div class="{{ $pharmacy->verification_status === 'approved' ? 'col-12' : 'col-md-7' }}">
+                    <form action="{{ url('/admin/pharmacies/' . $pharmacy->id . '/reject') }}" method="POST">
+                        @csrf
+                        <label class="fg-form-label">Alasan penolakan / penonaktifan</label>
+                        <textarea name="rejection_reason" class="form-control mb-2" rows="3" placeholder="Tuliskan alasan penolakan atau penonaktifan" required>{{ old('rejection_reason') }}</textarea>
+                        <button type="submit" class="fg-btn w-100" style="background: var(--fg-red); border-color: var(--fg-red);" onclick="return confirm('Yakin ingin menolak/menonaktifkan apotek ini?')">
+                            <i class="bi bi-x-circle"></i>
+                            {{ $pharmacy->verification_status === 'approved' ? 'Nonaktifkan apotek' : 'Tolak pendaftaran' }}
+                        </button>
+                    </form>
+                </div>
+            @endif
+        </div>
     </div>
 @endsection

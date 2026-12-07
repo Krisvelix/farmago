@@ -34,8 +34,12 @@ class PharmacyVerificationController extends Controller
             'rejection_reason' => null,
         ]);
 
+        $pharmacy->user?->update([
+            'is_active' => true,
+        ]);
+
         return redirect('/admin/pharmacies')
-            ->with('success', 'Pendaftaran apotek berhasil disetujui.');
+            ->with('success', 'Apotek berhasil disetujui dan diaktifkan.');
     }
 
     // Menolak pendaftaran apotek

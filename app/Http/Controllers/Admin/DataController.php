@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\ConfirmationRequest;
 use App\Models\Medicine;
 use App\Models\Pharmacy;
+use App\Models\Transaction;
 use App\Models\User;
 
 class DataController extends Controller
@@ -31,10 +31,11 @@ class DataController extends Controller
             'medicines_available' => Medicine::where('is_available', true)->where('stock', '>', 0)->count(),
             'medicines_out_of_stock' => Medicine::where('stock', '<=', 0)->count(),
 
-            'requests_total' => ConfirmationRequest::count(),
-            'requests_pending' => ConfirmationRequest::where('status', 'pending')->count(),
-            'requests_available' => ConfirmationRequest::where('status', 'available')->count(),
-            'requests_unavailable' => ConfirmationRequest::where('status', 'unavailable')->count(),
+            'transactions_total' => Transaction::count(),
+            'transactions_pending' => Transaction::where('order_status', 'menunggu_konfirmasi')->count(),
+            'transactions_processing' => Transaction::whereIn('order_status', ['diproses', 'siap_diambil'])->count(),
+            'transactions_completed' => Transaction::where('order_status', 'selesai')->count(),
+            'transactions_cancelled' => Transaction::where('order_status', 'dibatalkan')->count(),
         ];
 
         $topPharmacies = Pharmacy::withCount('medicines')
@@ -42,11 +43,11 @@ class DataController extends Controller
             ->take(5)
             ->get();
 
-        $recentRequests = ConfirmationRequest::with(['customer', 'pharmacy', 'medicine'])
+        $recentTransactions = Transaction::with(['customer', 'pharmacy', 'items'])
             ->latest()
             ->take(8)
             ->get();
 
-        return view('admin.data.index', compact('stats', 'topPharmacies', 'recentRequests'));
+        return view('admin.data.index', compact('stats', 'topPharmacies', 'recentTransactions'));
     }
 }

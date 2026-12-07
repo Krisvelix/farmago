@@ -7,7 +7,7 @@
         <div>
             <div class="fg-tag info mb-2"><i class="bi bi-bar-chart"></i> Ringkasan sistem</div>
             <h1>Data Farmago</h1>
-            <p>Pantau ringkasan pengguna, apotek, stok obat, dan aktivitas konfirmasi stok secara menyeluruh.</p>
+            <p>Pantau ringkasan pengguna, apotek, stok obat, dan riwayat pembelian secara menyeluruh.</p>
         </div>
         <a href="{{ url('/admin/dashboard') }}" class="fg-btn-sm outline"><i class="bi bi-arrow-left"></i> Kembali ke dashboard</a>
     </div>
@@ -54,13 +54,14 @@
 
         <div class="fg-card fg-card-pad">
             <div class="fg-stat p-0 border-0 shadow-none">
-                <div class="ico"><i class="bi bi-chat-dots"></i></div>
-                <div class="num">{{ $stats['requests_total'] }}</div>
-                <div class="lbl">Permintaan Konfirmasi Stok</div>
+                <div class="ico"><i class="bi bi-clock-history"></i></div>
+                <div class="num">{{ $stats['transactions_total'] }}</div>
+                <div class="lbl">Riwayat Pembelian</div>
                 <div class="d-flex flex-wrap gap-2 mt-3">
-                    <span class="fg-pill low">Pending: {{ $stats['requests_pending'] }}</span>
-                    <span class="fg-pill ok">Tersedia: {{ $stats['requests_available'] }}</span>
-                    <span class="fg-pill out">Kosong: {{ $stats['requests_unavailable'] }}</span>
+                    <span class="fg-pill low">Menunggu: {{ $stats['transactions_pending'] }}</span>
+                    <span class="fg-pill low">Diproses: {{ $stats['transactions_processing'] }}</span>
+                    <span class="fg-pill ok">Selesai: {{ $stats['transactions_completed'] }}</span>
+                    <span class="fg-pill out">Dibatalkan: {{ $stats['transactions_cancelled'] }}</span>
                 </div>
             </div>
         </div>
@@ -123,9 +124,9 @@
         </div>
     </div>
 
-    {{-- Aktivitas Permintaan Terbaru --}}
+    {{-- Aktivitas Pembelian Terbaru --}}
     <div class="fg-section-head">
-        <h2 class="fg-section-title">Permintaan Konfirmasi Terbaru</h2>
+        <h2 class="fg-section-title">Riwayat Pembelian Terbaru</h2>
     </div>
 
     <div class="fg-card" style="overflow: hidden;">
@@ -134,42 +135,45 @@
                 <thead>
                     <tr>
                         <th>Waktu</th>
+                        <th>Kode</th>
                         <th>Customer</th>
-                        <th>Obat</th>
                         <th>Apotek</th>
-                        <th>Jumlah</th>
+                        <th>Total</th>
                         <th>Status</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($recentRequests as $req)
+                    @forelse ($recentTransactions as $trx)
                         @php
-                            $reqClass = match ($req->status) {
-                                'available' => 'ok',
-                                'unavailable' => 'out',
+                            $trxClass = match ($trx->order_status) {
+                                'selesai' => 'ok',
+                                'dibatalkan' => 'out',
                                 default => 'low',
                             };
-                            $reqLabel = match ($req->status) {
-                                'available' => 'Tersedia',
-                                'unavailable' => 'Tidak tersedia',
-                                default => 'Menunggu',
+                            $trxLabel = match ($trx->order_status) {
+                                'menunggu_konfirmasi' => 'Menunggu konfirmasi',
+                                'diproses' => 'Diproses',
+                                'siap_diambil' => 'Siap diambil',
+                                'selesai' => 'Selesai',
+                                'dibatalkan' => 'Dibatalkan',
+                                default => ucfirst(str_replace('_', ' ', $trx->order_status)),
                             };
                         @endphp
                         <tr>
-                            <td class="fg-muted text-nowrap">{{ $req->created_at->translatedFormat('d M Y H:i') }}</td>
-                            <td><strong>{{ $req->customer->name ?? 'Customer' }}</strong></td>
-                            <td>{{ $req->medicine->name ?? 'Obat' }}</td>
-                            <td class="fg-muted">{{ $req->pharmacy->pharmacy_name ?? 'Apotek' }}</td>
-                            <td>{{ $req->quantity }}</td>
-                            <td><span class="fg-pill {{ $reqClass }}">{{ $reqLabel }}</span></td>
+                            <td class="fg-muted text-nowrap">{{ $trx->created_at?->translatedFormat('d M Y H:i') }}</td>
+                            <td class="fw-semibold text-nowrap">{{ $trx->order_code }}</td>
+                            <td><strong>{{ $trx->customer->name ?? 'Customer' }}</strong></td>
+                            <td class="fg-muted">{{ $trx->pharmacy->pharmacy_name ?? 'Apotek' }}</td>
+                            <td class="text-nowrap fw-semibold">Rp{{ number_format($trx->total, 0, ',', '.') }}</td>
+                            <td><span class="fg-pill {{ $trxClass }}">{{ $trxLabel }}</span></td>
                         </tr>
                     @empty
                         <tr>
                             <td colspan="6">
                                 <div class="fg-empty">
-                                    <div class="ico"><i class="bi bi-chat-dots"></i></div>
-                                    <h3>Belum ada permintaan konfirmasi</h3>
-                                    <p>Aktivitas permintaan stok dari customer akan tampil di sini.</p>
+                                    <div class="ico"><i class="bi bi-clock-history"></i></div>
+                                    <h3>Belum ada riwayat pembelian</h3>
+                                    <p>Aktivitas pembelian dari customer akan tampil di sini.</p>
                                 </div>
                             </td>
                         </tr>

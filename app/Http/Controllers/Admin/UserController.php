@@ -67,6 +67,13 @@ class UserController extends Controller
 
         $user->update($validated);
 
+        if ($user->role === 'pharmacy' && (bool) $validated['is_active'] && $user->pharmacy?->verification_status === 'rejected') {
+            $user->pharmacy->update([
+                'verification_status' => 'approved',
+                'rejection_reason' => null,
+            ]);
+        }
+
         return redirect('/admin/users')
             ->with('success', 'Data pengguna berhasil diperbarui.');
     }

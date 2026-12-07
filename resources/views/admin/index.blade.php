@@ -41,7 +41,7 @@
             <div class="fg-stat p-0 border-0 shadow-none">
                 <div class="ico"><i class="bi bi-bar-chart"></i></div>
                 <div class="num">{{ $medicineCount }} Obat</div>
-                <div class="lbl">{{ $requestCount }} permintaan konfirmasi stok tercatat di database.</div>
+                <div class="lbl">{{ $transactionCount }} riwayat pembelian tercatat di database.</div>
                 <span class="fg-btn-sm success mt-3">Lihat ringkasan <i class="bi bi-arrow-right"></i></span>
             </div>
         </a>
