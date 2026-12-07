@@ -242,7 +242,7 @@ class PharmacyController extends Controller
         $validated = $request->validate(['cancellation_reason' => ['required', 'string', 'max:1000']]);
 
         DB::transaction(function () use ($transaction, $validated) {
-            $locked = Transaction::with(['items', 'checkout'])->lockForUpdate()->findOrFail($transaction->id);
+            $locked = Transaction::with(['items', 'payment', 'checkout'])->lockForUpdate()->findOrFail($transaction->id);
             if (!in_array($locked->order_status, ['menunggu_konfirmasi', 'diproses', 'siap_diambil'], true)) {
                 abort(422, 'Pesanan ini tidak dapat dibatalkan.');
             }
@@ -261,10 +261,14 @@ class PharmacyController extends Controller
             }
             $locked->update([
                 'order_status' => 'dibatalkan',
+                'payment_status' => 'dibatalkan',
                 'cancelled_at' => now(),
                 'cancelled_by' => 'pharmacy',
                 'cancellation_reason' => $validated['cancellation_reason'],
                 'stock_restored_at' => now(),
+            ]);
+            $locked->payment?->update([
+                'status' => 'dibatalkan',
             ]);
             if ($locked->checkout?->voucher_id) {
                 Voucher::whereKey($locked->checkout->voucher_id)->where('used_quota', '>', 0)->decrement('used_quota');

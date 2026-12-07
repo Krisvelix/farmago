@@ -76,7 +76,7 @@
         </p>
     @endif
 
-    <    <p class="text-muted small mt-3 mb-0">
+    <p class="text-muted small mt-3 mb-0">
         Kuota voucher hanya berkurang setelah pesanan berhasil dibuat.
     </p>
 </div>

@@ -304,7 +304,7 @@ class CustomerController extends Controller
         $request->validate(['cancellation_reason' => ['required', 'string', 'max:1000']]);
 
         DB::transaction(function () use ($transaction, $request) {
-            $locked = Transaction::with('items')->lockForUpdate()->findOrFail($transaction->id);
+            $locked = Transaction::with(['items', 'payment', 'checkout'])->lockForUpdate()->findOrFail($transaction->id);
             if ($locked->customer_id !== auth()->id() || $locked->order_status !== 'menunggu_konfirmasi' || $locked->stock_restored_at) {
                 abort(422, 'Pesanan hanya dapat dibatalkan saat menunggu konfirmasi.');
             }
@@ -329,10 +329,15 @@ class CustomerController extends Controller
 
         $transaction->update([
             'order_status' => 'dibatalkan',
+            'payment_status' => 'dibatalkan',
             'cancelled_at' => now(),
             'cancelled_by' => $cancelledBy,
             'cancellation_reason' => $reason,
             'stock_restored_at' => now(),
+        ]);
+
+        $transaction->payment?->update([
+            'status' => 'dibatalkan',
         ]);
 
         if ($transaction->checkout?->voucher_id) {
