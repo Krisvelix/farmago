@@ -76,12 +76,13 @@
         </p>
     @endif
 
-    <p class="text-muted small mt-3 mb-0">
+    <    <p class="text-muted small mt-3 mb-0">
         Kuota voucher hanya berkurang setelah pesanan berhasil dibuat.
     </p>
 </div>
+</div>
 
-            <div class="col-lg-5">
+<div class="col-lg-5">
                 <div class="bg-white rounded-4 shadow-sm p-3 p-md-4 position-sticky" style="top: 1rem;">
                     <h5 class="fw-bold mb-3">Ringkasan Pesanan</h5>
 

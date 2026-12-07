@@ -197,6 +197,11 @@ class CustomerController extends Controller
         }
 
         $cart = session()->get('cart', []);
+
+        if (empty($cart)) {
+            session()->forget('checkout_voucher');
+        }
+
         $key = (string) $medicine->id;
 
         $selectedVoucherId = session('checkout_voucher.voucher_id');
@@ -412,6 +417,10 @@ class CustomerController extends Controller
         }
 
         unset($cart[$key]);
+
+        if (empty($cart)) {
+            session()->forget('checkout_voucher');
+        }
 
         session()->put('cart', $cart);
 
