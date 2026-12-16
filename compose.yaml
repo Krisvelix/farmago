@@ -1,0 +1,42 @@
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: farmago-app
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: farmago
+      DB_USERNAME: farmago
+      DB_PASSWORD: farmago123
+
+  db:
+    image: postgres:17
+    container_name: farmago-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: farmago
+      POSTGRES_USER: farmago
+      POSTGRES_PASSWORD: farmago123
+    ports:
+      - "5432:5432"
+    volumes:
+      - farmago-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U farmago -d farmago"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  farmago-db-data:
